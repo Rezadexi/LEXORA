@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, Plus, FolderPlus, Layers, Search, Upload, Download, Volume2, Trash2, Pencil, X, Sparkles, Check, ArrowLeft, RotateCcw, Folder, ChevronDown, ChevronRight } from "lucide-react";
+import { BookOpen, Plus, FolderPlus, Layers, Search, Upload, Download, Volume2, Trash2, Pencil, X, Sparkles, Check, ArrowLeft, Folder } from "lucide-react";
 
 type Word = {
   id:string; word:string; meaning:string; category:string; level:string;
@@ -13,8 +13,6 @@ type Stage = "en-fa"|"fa-en"|"pronunciation"|"spelling"|"matching";
 type FormData = Omit<Word,"id"|"createdAt"|"correct"|"reviews">;
 const STORAGE_KEY="lexora.words.v2";
 const FOLDER_KEY="lexora.folders.v2";
-const RESET_KEY="lexora.star-reset.v2";
-const ENRICH_CACHE_KEY="lexora.enrich.cache.v1";
 const TRANSLATION_CACHE_KEY="lexora.translation.cache.v1";
 const emptyForm:FormData={word:"",meaning:"",category:"",level:"نامشخص",definition:"",example:"",exampleFa:"",synonyms:"",antonyms:"",folderId:""};
 
