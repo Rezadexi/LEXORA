@@ -52,21 +52,26 @@ export default function Home(){
   if(editing){setWords(old=>old.map(x=>x.id===editing?{...x,...form,word:w}:x));}
   else setWords(old=>[{...form,word:w,id:uid(),createdAt:Date.now(),correct:0,reviews:0},...old]);
   setModal(null);setNotice(editing?"واژه ویرایش شد.":"واژه اضافه شد.");}
- async function autofill(){if(!form.word.trim())return;setEnriching(true);setNotice("");try{
+ async function autofill(requestId?:number){if(!form.word.trim())return;const activeId=requestId??(++autofillRequestRef.current);setEnriching(true);setNotice("");try{
   const term=form.word.trim();let meaning=form.meaning,definition=form.definition,example=form.example,synonyms=form.synonyms,antonyms=form.antonyms,level=form.level;
   const r=await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(term));
+  if(activeId!==autofillRequestRef.current)return;
   if(r.ok){const d:unknown=await r.json();type DictionaryMeaning={definitions?:Array<{definition?:string;example?:string}>;synonyms?:string[];antonyms?:string[]};type DictionaryEntry={meanings?:DictionaryMeaning[]};const entry=Array.isArray(d)?d[0] as DictionaryEntry|undefined:undefined;const meanings=entry?.meanings||[];const m=meanings[0];definition=definition||m?.definitions?.[0]?.definition||"";example=example||m?.definitions?.[0]?.example||"";synonyms=synonyms||[...(m?.synonyms||[]),...meanings.flatMap(x=>x.synonyms||[])].slice(0,8).join(", ");antonyms=antonyms||[...(m?.antonyms||[])].slice(0,8).join(", ");if(!level||level==="نامشخص")level="نامشخص";}
   if(!meaning)meaning=await translate(term);
+  if(activeId!==autofillRequestRef.current)return;
   const exampleFa=form.exampleFa||(example?await translate(example):"");
+  if(activeId!==autofillRequestRef.current)return;
   setForm(v=>({...v,meaning:meaning||v.meaning,definition,example,exampleFa,synonyms,antonyms,level}));
-  setNotice(meaning?"اطلاعات واژه تکمیل شد.":"اطلاعاتی پیدا نشد؛ می‌توانی دستی تکمیل کنی.");
- }catch{setNotice("دریافت خودکار انجام نشد؛ اطلاعات را دستی وارد کن.");}finally{setEnriching(false);}}
- const autofillRef=useRef<()=>Promise<void>>(async()=>{});
+  setNotice(meaning?"اطلاعات واژه تکمیل شد.":"اطلاعاتی پیدا نشد؛ می‌توانی بعداً معنی را تکمیل کنی.");
+ }catch{if(activeId===autofillRequestRef.current)setNotice("دریافت خودکار انجام نشد؛ می‌توانی بعداً دوباره تلاش کنی.");}finally{if(activeId===autofillRequestRef.current)setEnriching(false);}}
+ const autofillRequestRef=useRef(0);
+ const autofillRef=useRef<(requestId:number)=>Promise<void>>(async()=>{});
  autofillRef.current=autofill;
  useEffect(()=>{
-  if(modal!=="add"||editing||form.word.trim().length<2)return;
-  const timer=window.setTimeout(()=>{void autofillRef.current();},700);
-  return ()=>window.clearTimeout(timer);
+  if(modal!=="add"||editing||form.word.trim().length<2){autofillRequestRef.current++;setEnriching(false);return;}
+  const requestId=++autofillRequestRef.current;
+  const timer=window.setTimeout(()=>{void autofillRef.current(requestId);},700);
+  return ()=>{window.clearTimeout(timer);autofillRequestRef.current++;};
  },[form.word,modal,editing]);
  function createFolder(){const name=folderName.trim();if(!name)return;setFolders(old=>[...old,{id:uid(),name,parentId:parentFolder||null}]);setFolderName("");setParentFolder("");setModal(null);}
  function deleteFolder(id:string){if(!confirm("این پوشه، تمام زیرپوشه‌ها و واژه‌های داخل آن حذف شوند؟"))return;const removed=folderTreeIds(folders,id);setFolders(old=>old.filter(f=>!removed.has(f.id)));setWords(old=>old.filter(w=>!removed.has(w.folderId)));if(removed.has(selectedFolder))setSelectedFolder("all");}
