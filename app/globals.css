@@ -679,3 +679,15 @@ button:focus-visible, input:focus-visible, select:focus-visible {
  .matching-grid { gap:8px; }
  .match-row { grid-template-columns:1fr; }
 }
+
+
+/* Inline pronunciation control beside each vocabulary item */
+.word-top { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+.word-sound {
+ display:inline-grid; place-items:center; width:30px; height:30px; flex:0 0 30px;
+ border:1px solid rgba(142,220,255,.22); border-radius:9px;
+ color:#9bdfff; background:rgba(142,220,255,.075); cursor:pointer;
+ transition:background .18s,border-color .18s,transform .18s;
+}
+.word-sound:hover { background:rgba(142,220,255,.16); border-color:rgba(142,220,255,.55); transform:translateY(-1px); }
+.word-sound:focus-visible { outline:2px solid #8edcff; outline-offset:2px; }
