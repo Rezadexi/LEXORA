@@ -192,3 +192,11 @@ h1,h2,h3,p{margin-top:0}
  .match-row{grid-template-columns:1fr;gap:6px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Subtle frost-pine silhouettes: atmospheric framing, never competing with vocabulary. */
+body:after{
+ content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.22;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 800' fill='none'%3E%3Cg stroke='%23b9e8f8' stroke-opacity='.55' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M0 500L100 110 190 500M100 110L40 230 160 220 65 330 150 320 80 410 130 405M100 110L170 235 55 245 145 345 70 355 125 430'/%3E%3Cpath d='M1200 520L1090 90 980 520M1090 90L1155 220 1030 220 1120 330 1045 330 1100 420 1060 420M1090 90L1015 230 1140 240 1055 350 1125 355 1075 445'/%3E%3Cpath d='M0 670L65 430 125 670M65 430L25 510 105 510 45 570 95 570M1200 690L1135 440 1070 690M1135 440L1175 525 1095 525 1155 590 1100 590'/%3E%3C/g%3E%3C/svg%3E");
+ background-position:center;background-size:cover;background-repeat:no-repeat;
+ mask-image:linear-gradient(to bottom,transparent 4%,#000 26%,#000 82%,transparent 100%);
+}
