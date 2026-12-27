@@ -1,17 +1,26 @@
-export default function Home() {
-  return (
-    <main className="shell">
-      <section className="welcome">
-        <div className="brand">LEXORA</div>
-        <div className="eyebrow">A CLEAN START</div>
-        <h1>از اینجا دوباره می‌سازیم.</h1>
-        <p>
-          فضای قبلی برنامه کنار گذاشته شده است. ساختار تازه را مرحله‌به‌مرحله
-          طراحی می‌کنیم؛ بدون امکانات قدیمی و بدون دادهٔ پیش‌فرض.
-        </p>
-        <div className="status">نسخهٔ پایه · آماده برای طراحی دوباره</div>
-      </section>
-      <footer>LEXORA · English learning, rebuilt from the ground up.</footer>
-    </main>
-  );
+"use client";
+import { useEffect, useState } from "react";
+import { BookOpen, Brain, ChartNoAxesCombined, ChevronLeft, FolderPlus, Plus, Search, Sparkles, Target, Trash2 } from "lucide-react";
+
+type Word={id:string;english:string;persian:string;folder:string};
+export default function Home(){
+ const [tab,setTab]=useState("home"),[words,setWords]=useState<Word[]>([]),[folders,setFolders]=useState<string[]>([]),[ready,setReady]=useState(false),[modal,setModal]=useState(false),[folderModal,setFolderModal]=useState(false),[en,setEn]=useState(""),[fa,setFa]=useState(""),[group,setGroup]=useState("بدون دسته‌بندی"),[newGroup,setNewGroup]=useState(""),[search,setSearch]=useState("");
+ useEffect(()=>{try{setWords(JSON.parse(localStorage.getItem("lexora.words.v2")||"[]"));setFolders(JSON.parse(localStorage.getItem("lexora.folders.v2")||"[]"))}catch{}setReady(true)},[]);
+ useEffect(()=>{if(ready){localStorage.setItem("lexora.words.v2",JSON.stringify(words));localStorage.setItem("lexora.folders.v2",JSON.stringify(folders))}},[words,folders,ready]);
+ const add=()=>{if(!en.trim()||!fa.trim())return;setWords([{id:crypto.randomUUID(),english:en.trim(),persian:fa.trim(),folder:group},...words]);setEn("");setFa("");setModal(false)};
+ const addGroup=()=>{if(!newGroup.trim()||folders.includes(newGroup.trim()))return;setFolders([...folders,newGroup.trim()]);setGroup(newGroup.trim());setNewGroup("");setFolderModal(false)};
+ const shown=words.filter(w=>(w.english+" "+w.persian+" "+w.folder).toLowerCase().includes(search.toLowerCase()));
+ const nav=[["home","نمای کلی",ChartNoAxesCombined],["words","بانک لغات",BookOpen],["learn","یادگیری و مرور",Brain]] as const;
+ return <main className="app" dir="rtl"><aside className="side"><div className="logo"><span>L</span><b>LEXORA<small>PERSONAL VOCABULARY</small></b></div><div className="side-label">فضای یادگیری</div>{nav.map(([id,label,Icon])=><button key={id} onClick={()=>setTab(id)} className={"nav "+(tab===id?"active":"")}><Icon size={18}/>{label}{tab===id&&<ChevronLeft size={15}/>}</button>)}<div className="side-foot">فضای شخصی من</div></aside>
+ <section className="main"><header><span>LEXORA <i>/</i> {tab==="home"?"نمای کلی":tab==="words"?"بانک لغات":"یادگیری و مرور"}</span><b>R</b></header><div className="content">
+ {tab==="home"&&<><div className="intro"><div><small><Sparkles size={13}/> YOUR WORD JOURNEY</small><h1>هر روز، یک قدم به تسلط نزدیک‌تر.</h1><p>کلماتت را ثبت کن، با روش ستاره‌ای یاد بگیر و به‌موقع مرورشان کن.</p></div><button className="primary" onClick={()=>setModal(true)}><Plus size={17}/> افزودن کلمه</button></div><div className="stats"><Stat icon={<BookOpen/>} title="کل واژه‌ها" value={words.length.toLocaleString("fa-IR")} note="در بانک شخصی شما"/><Stat icon={<Target/>} title="آمادهٔ یادگیری" value={words.length.toLocaleString("fa-IR")} note="کلمات ثبت‌شده"/><Stat icon={<Brain/>} title="مراحل ستاره‌ای" value="۵" note="برای هر کلمه"/><Stat icon={<ChartNoAxesCombined/>} title="یادآوری‌ها" value="۰" note="مرورهای برنامه‌ریزی‌شده"/></div><div className="columns"><section className="panel"><div className="panel-head"><div><small>YOUR VOCABULARY</small><h2>بانک لغات من</h2></div><button className="link" onClick={()=>setTab("words")}>مشاهدهٔ همه ←</button></div>{words.length===0?<Empty onAdd={()=>setModal(true)}/>:words.slice(0,5).map(w=><WordRow key={w.id} word={w} onDelete={()=>setWords(words.filter(x=>x.id!==w.id))}/>)}</section><section className="panel method"><small>THE STAR METHOD</small><h2>یادگیری در پنج مرحله</h2><p>هر واژه را از پنج مسیر تمرین می‌کنی تا بتوانی واقعاً آن را به خاطر بیاوری.</p>{["انگلیسی به فارسی","فارسی به انگلیسی","تشخیص تلفظ","نوشتن املا","تطبیق واژه‌ها"].map((x,i)=><div className="step" key={x}><b>{i+1}</b>{x}<strong>✦</strong></div>)}<button className="secondary wide" onClick={()=>setTab("learn")}>رفتن به یادگیری ←</button></section></div></>}
+ {tab==="words"&&<><div className="page-title"><div><small>YOUR PERSONAL COLLECTION</small><h1>بانک لغات</h1><p>کلمات و عبارت‌هایی که می‌خواهی یاد بگیری.</p></div><button className="primary" onClick={()=>setModal(true)}><Plus size={17}/> افزودن کلمه</button></div><div className="toolbar"><div className="search"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="جست‌وجو در کلمات..."/></div><button className="secondary" onClick={()=>setFolderModal(true)}><FolderPlus size={16}/> ساخت دسته‌بندی</button></div><div className="chips"><button onClick={()=>setSearch("")}>همهٔ کلمات · {words.length}</button>{folders.map(f=><button key={f} onClick={()=>setSearch(f)}>{f}</button>)}</div><section className="panel">{shown.length?shown.map(w=><WordRow key={w.id} word={w} onDelete={()=>setWords(words.filter(x=>x.id!==w.id))}/>):<Empty onAdd={()=>setModal(true)}/>}</section></>}
+ {tab==="learn"&&<><div className="page-title"><div><small>LEARN · PRACTICE · REMEMBER</small><h1>یادگیری و مرور</h1><p>تمرین با روش پنج‌مرحله‌ای ستاره‌ای.</p></div></div><section className="panel learn"><div className="brain"><Brain size={35}/></div><div><h2>{words.length?"آماده‌ای شروع کنی؟":"اول چند کلمه به بانک اضافه کن"}</h2><p>{words.length?"کلماتت آماده‌اند. موتور تمرین پنج‌مرحله‌ای در گام بعدی به این بخش متصل می‌شود.":"وقتی کلماتت را اضافه کردی، از همین بخش آن‌ها را با پنج تمرین مختلف یاد می‌گیری."}</p><button className="primary" onClick={()=>words.length?setTab("words"):setModal(true)}>{words.length?"رفتن به بانک لغات":"افزودن اولین کلمه"}</button></div></section><div className="five">{["English → Persian","Persian → English","Pronunciation","Spelling","Matching"].map((s,i)=><div className="step-card" key={s}><small>0{i+1}</small><b>{s}</b><span>{["یادآوری معنی فارسی","بازیابی واژهٔ انگلیسی","انتخاب صدای درست","نوشتن واژه بدون کمک","اتصال واژه و معنی"][i]}</span></div>)}</div></>}
+ </div><footer>LEXORA · YOUR WORDS. YOUR PACE. YOUR PROGRESS.</footer></section>
+ {modal&&<div className="shade" onClick={()=>setModal(false)}><div className="dialog" onClick={e=>e.stopPropagation()}><h2>افزودن کلمهٔ جدید</h2><label>کلمه یا عبارت انگلیسی<input dir="ltr" value={en} onChange={e=>setEn(e.target.value)} placeholder="e.g. sustainable"/></label><label>معنی فارسی<input value={fa} onChange={e=>setFa(e.target.value)} placeholder="معنی کلمه"/></label><label>دسته‌بندی<select value={group} onChange={e=>setGroup(e.target.value)}><option>بدون دسته‌بندی</option>{folders.map(f=><option key={f}>{f}</option>)}</select></label><button className="primary wide" disabled={!en.trim()||!fa.trim()} onClick={add}>ذخیرهٔ کلمه</button><button className="cancel" onClick={()=>setModal(false)}>انصراف</button></div></div>}
+ {folderModal&&<div className="shade" onClick={()=>setFolderModal(false)}><div className="dialog" onClick={e=>e.stopPropagation()}><h2>ساخت دسته‌بندی</h2><label>نام دسته‌بندی<input value={newGroup} onChange={e=>setNewGroup(e.target.value)} placeholder="مثلاً Academic words"/></label><button className="primary wide" disabled={!newGroup.trim()} onClick={addGroup}>ایجاد دسته‌بندی</button></div></div>}
+ </main>
 }
+function Stat({icon,title,value,note}:{icon:React.ReactNode;title:string;value:string;note:string}){return <div className="stat"><div>{title}<i>{icon}</i></div><b>{value}</b><small>{note}</small></div>}
+function Empty({onAdd}:{onAdd:()=>void}){return <div className="empty"><div>＋</div><h3>بانک لغاتت هنوز خالی است</h3><p>اولین کلمه را اضافه کن و مجموعهٔ شخصی‌ات را بساز.</p><button className="secondary" onClick={onAdd}>افزودن اولین کلمه</button></div>}
+function WordRow({word,onDelete}:{word:Word;onDelete:()=>void}){return <div className="word"><span>{word.english.slice(0,1).toUpperCase()}</span><div><b dir="ltr">{word.english}</b><small>{word.persian}</small></div><em>{word.folder}</em><button onClick={onDelete} aria-label="حذف"><Trash2 size={16}/></button></div>}
