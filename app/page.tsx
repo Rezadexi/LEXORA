@@ -36,16 +36,17 @@ export default function Home(){
  const stages:Stage[]=["en-fa","fa-en","pronunciation","spelling","matching"];
  const stageNames=["انگلیسی به فارسی","فارسی به انگلیسی","تشخیص تلفظ","املای کلمه","وصل‌کردنی"];
  useEffect(()=>{try{
+   const savedFolders=JSON.parse(localStorage.getItem(FOLDER_KEY)||"null");
+   const normalizedFolders:FolderItem[]=Array.isArray(savedFolders)&&savedFolders.length&&typeof savedFolders[0]==="object"?savedFolders:Array.isArray(savedFolders)?savedFolders.map((name:string)=>({id:uid(),name,parentId:null})):[];
+   setFolders(normalizedFolders);
    const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");
    if(Array.isArray(saved)){setWords(saved);}
    else {
     const legacy=JSON.parse(localStorage.getItem("lexora.words.v1")||"[]");
-    setWords(Array.isArray(legacy)?legacy.map((w:any)=>({...w,word:w.word||w.english||"",meaning:w.meaning||w.persian||"",folderId:w.folderId||"",correct:w.correct||0,reviews:w.reviews||0})):[]);
+    const v2=JSON.parse(localStorage.getItem("lexora.words.v2")||"[]");
+    const source=Array.isArray(legacy)&&legacy.length?legacy:Array.isArray(v2)?v2:[];
+    setWords(source.map((w:any)=>({...w,word:w.word||w.english||"",meaning:w.meaning||w.persian||"",folderId:w.folderId||normalizedFolders.find(f=>f.name===w.folder)?.id||"",correct:w.correct||0,reviews:w.reviews||0})));
    }
-   const savedFolders=JSON.parse(localStorage.getItem(FOLDER_KEY)||"null");
-   if(Array.isArray(savedFolders)&&savedFolders.length&&typeof savedFolders[0]==="object")setFolders(savedFolders);
-   else if(Array.isArray(savedFolders))setFolders(savedFolders.map((name:string)=>({id:uid(),name,parentId:null})));
-   else setFolders([]);
  }catch{setWords([]);setFolders([]);}setHydrated(true);},[]);
  useEffect(()=>{if(hydrated)localStorage.setItem(STORAGE_KEY,JSON.stringify(words));},[words,hydrated]);
  useEffect(()=>{if(hydrated)localStorage.setItem(FOLDER_KEY,JSON.stringify(folders));},[folders,hydrated]);
