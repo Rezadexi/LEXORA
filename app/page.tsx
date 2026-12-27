@@ -41,7 +41,7 @@ export default function Home(){
    const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");
    const legacy=JSON.parse(localStorage.getItem("lexora.words.v1")||"[]");
    const source=Array.isArray(saved)?saved:Array.isArray(legacy)?legacy:[];
-   setWords(source.map((w:LegacyWord)=>({...w,word:w.word||w.english||"",meaning:w.meaning||w.persian||"",folderId:w.folderId||normalizedFolders.find(f=>f.name===w.folder)?.id||"",correct:w.correct||0,reviews:w.reviews||0})));
+   setWords(source.map((w:LegacyWord)=>({...w,id:w.id||uid(),word:w.word||w.english||"",meaning:w.meaning||w.persian||"",category:w.category||"",level:w.level||"نامشخص",definition:w.definition||"",example:w.example||"",exampleFa:w.exampleFa||"",synonyms:w.synonyms||"",antonyms:w.antonyms||"",createdAt:w.createdAt||Date.now(),folderId:w.folderId||normalizedFolders.find(f=>f.name===w.folder)?.id||"",correct:w.correct||0,reviews:w.reviews||0})));
  }catch{setWords([]);setFolders([]);}setHydrated(true);},[]);
  useEffect(()=>{if(hydrated)localStorage.setItem(STORAGE_KEY,JSON.stringify(words));},[words,hydrated]);
  useEffect(()=>{if(hydrated)localStorage.setItem(FOLDER_KEY,JSON.stringify(folders));},[folders,hydrated]);
@@ -71,9 +71,9 @@ export default function Home(){
  const current=queue[wordIndex];const stage=stages[stageIndex];
  const distractors=useMemo(()=>{if(!current)return [];return words.filter(w=>w.id!==current.id&&w.meaning).sort(()=>Math.random()-.5).slice(0,3);},[current,words]);
  const enFaChoices=useMemo(()=>{if(!current)return [];const options=[current.meaning,...distractors.map(w=>w.meaning)].filter((v,i,a)=>Boolean(v)&&a.indexOf(v)===i);return options.sort(()=>Math.random()-.5);},[current,distractors]);
- const faEnChoices=useMemo(()=>{if(!current)return [];return [current,...distractors].sort(()=>Math.random()-.5);},[current?.id,distractors]);
+ const faEnChoices=useMemo(()=>{if(!current)return [];return [current,...distractors].sort(()=>Math.random()-.5);},[current,distractors]);
  const audioChoices=useMemo(()=>{if(!current)return [];const choices=[current,...distractors].slice(0,4);const fillers=["ship","sheep","chip","cheap","shape","shop","sharp","shear"];for(const filler of fillers){if(choices.length>=4)break;if(norm(filler)!==norm(current.word)&&!choices.some(x=>norm(x.word)===norm(filler)))choices.push({...current,id:"audio-filler-"+filler,word:filler});}return choices.sort(()=>Math.random()-.5);},[current,distractors]);
- const matchSet=useMemo(()=>{if(!current)return [];const pool=[current,...words.filter(w=>w.id!==current.id&&w.meaning).sort(()=>Math.random()-.5).slice(0,3)];return pool.sort(()=>Math.random()-.5);},[current?.id,words]);
+ const matchSet=useMemo(()=>{if(!current)return [];const pool=[current,...words.filter(w=>w.id!==current.id&&w.meaning).sort(()=>Math.random()-.5).slice(0,3)];return pool.sort(()=>Math.random()-.5);},[current,words]);
  function answerStage(correct:boolean){setChecked(true);if(correct){setStageCorrect(x=>x+1);setWordStageCorrect(x=>x+1);}}
  function nextStage(){if(stageIndex<4){setStageIndex(x=>x+1);setChoice("");setTyped("");setChecked(false);setMatchAnswers({});return;}const completed=queue[wordIndex];if(completed){const perfect=wordStageCorrect===5;setWords(old=>old.map(w=>{if(w.id!==completed.id)return w;const streak=perfect?(w.correctStreak||0)+1:0;const interval=perfect?([1,3,7,14,30][Math.min(streak-1,4)]||30):1;return {...w,reviews:(w.reviews||0)+1,correct:(w.correct||0)+wordStageCorrect,correctStreak:streak,intervalDays:interval,lastReviewedAt:Date.now(),nextReviewAt:Date.now()+interval*86400000,lapses:(w.lapses||0)+(perfect?0:1)};}));}if(wordIndex+1<queue.length){setWordIndex(x=>x+1);setStageIndex(0);setChoice("");setTyped("");setChecked(false);setMatchAnswers({});setWordStageCorrect(0);}else{setSessionDone(true);}}
  function finishLearning(){setLearning(false);setSessionDone(false);setNotice("جلسهٔ پنج‌مرحله‌ای تمام شد.");}
