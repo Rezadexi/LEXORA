@@ -679,3 +679,17 @@ button:focus-visible, input:focus-visible, select:focus-visible {
  .matching-grid { gap:8px; }
  .match-row { grid-template-columns:1fr; }
 }
+
+
+/* Compact word entry: pronunciation stays directly beside the input */
+.word-entry-line { display:flex; align-items:center; gap:9px; }
+.word-entry-line .field { flex:1; min-width:0; }
+.word-sound {
+ display:inline-grid; place-items:center; width:42px; height:42px; flex:0 0 42px;
+ border:1px solid rgba(117,201,238,.28); border-radius:12px;
+ color:#9bdfff; background:rgba(117,201,238,.08); cursor:pointer;
+ transition:background .18s,border-color .18s,transform .18s;
+}
+.word-sound:hover:not(:disabled) { background:rgba(117,201,238,.17); border-color:rgba(117,201,238,.6); transform:translateY(-1px); }
+.word-sound:disabled { opacity:.4; cursor:not-allowed; }
+.word-sound:focus-visible { outline:2px solid #8edcff; outline-offset:2px; }
