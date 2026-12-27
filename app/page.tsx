@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Plus, FolderPlus, Layers, Search, Upload, Download, Volume2, Trash2, Pencil, X, Sparkles, Check, ArrowLeft, Folder } from "lucide-react";
 
 type Word = {
@@ -48,19 +48,31 @@ export default function Home(){
  const visible=useMemo(()=>{const allowed=selectedFolder==="all"?null:folderTreeIds(folders,selectedFolder);return words.filter(w=>(!allowed||allowed.has(w.folderId))&&(`${w.word||""} ${w.meaning||""} ${w.category||""} ${w.definition||""}`.toLowerCase().includes(query.toLowerCase().trim())));},[words,folders,query,selectedFolder]);
  function openAdd(){setEditing(null);setForm({...emptyForm,folderId:selectedFolder==="all"?"":selectedFolder});setModal("add");}
  function openEdit(w:Word){setEditing(w.id);setForm({...w});setModal("add");}
- function saveWord(){const w=form.word.trim();if(!w||!form.meaning.trim()){setNotice("واژه انگلیسی و معنی فارسی الزامی است.");return;}
+ function saveWord(){const w=form.word.trim();if(!w){setNotice("ابتدا واژه انگلیسی را وارد کن.");return;}
   if(editing){setWords(old=>old.map(x=>x.id===editing?{...x,...form,word:w}:x));}
   else setWords(old=>[{...form,word:w,id:uid(),createdAt:Date.now(),correct:0,reviews:0},...old]);
   setModal(null);setNotice(editing?"واژه ویرایش شد.":"واژه اضافه شد.");}
- async function autofill(){if(!form.word.trim())return;setEnriching(true);setNotice("");try{
+ async function autofill(requestId?:number){if(!form.word.trim())return;const activeId=requestId??(++autofillRequestRef.current);setEnriching(true);setNotice("");try{
   const term=form.word.trim();let meaning=form.meaning,definition=form.definition,example=form.example,synonyms=form.synonyms,antonyms=form.antonyms,level=form.level;
   const r=await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(term));
+  if(activeId!==autofillRequestRef.current)return;
   if(r.ok){const d:unknown=await r.json();type DictionaryMeaning={definitions?:Array<{definition?:string;example?:string}>;synonyms?:string[];antonyms?:string[]};type DictionaryEntry={meanings?:DictionaryMeaning[]};const entry=Array.isArray(d)?d[0] as DictionaryEntry|undefined:undefined;const meanings=entry?.meanings||[];const m=meanings[0];definition=definition||m?.definitions?.[0]?.definition||"";example=example||m?.definitions?.[0]?.example||"";synonyms=synonyms||[...(m?.synonyms||[]),...meanings.flatMap(x=>x.synonyms||[])].slice(0,8).join(", ");antonyms=antonyms||[...(m?.antonyms||[])].slice(0,8).join(", ");if(!level||level==="نامشخص")level="نامشخص";}
   if(!meaning)meaning=await translate(term);
+  if(activeId!==autofillRequestRef.current)return;
   const exampleFa=form.exampleFa||(example?await translate(example):"");
+  if(activeId!==autofillRequestRef.current)return;
   setForm(v=>({...v,meaning:meaning||v.meaning,definition,example,exampleFa,synonyms,antonyms,level}));
-  setNotice(meaning?"اطلاعات واژه تکمیل شد.":"اطلاعاتی پیدا نشد؛ می‌توانی دستی تکمیل کنی.");
- }catch{setNotice("دریافت خودکار انجام نشد؛ اطلاعات را دستی وارد کن.");}finally{setEnriching(false);}}
+  setNotice(meaning?"اطلاعات واژه تکمیل شد.":"اطلاعاتی پیدا نشد؛ می‌توانی بعداً معنی را تکمیل کنی.");
+ }catch{if(activeId===autofillRequestRef.current)setNotice("دریافت خودکار انجام نشد؛ می‌توانی بعداً دوباره تلاش کنی.");}finally{if(activeId===autofillRequestRef.current)setEnriching(false);}}
+ const autofillRequestRef=useRef(0);
+ const autofillRef=useRef<(requestId:number)=>Promise<void>>(async()=>{});
+ autofillRef.current=autofill;
+ useEffect(()=>{
+  if(modal!=="add"||editing||form.word.trim().length<2){autofillRequestRef.current++;setEnriching(false);return;}
+  const requestId=++autofillRequestRef.current;
+  const timer=window.setTimeout(()=>{void autofillRef.current(requestId);},700);
+  return ()=>{window.clearTimeout(timer);autofillRequestRef.current++;};
+ },[form.word,modal,editing]);
  function createFolder(){const name=folderName.trim();if(!name)return;setFolders(old=>[...old,{id:uid(),name,parentId:parentFolder||null}]);setFolderName("");setParentFolder("");setModal(null);}
  function deleteFolder(id:string){if(!confirm("این پوشه، تمام زیرپوشه‌ها و واژه‌های داخل آن حذف شوند؟"))return;const removed=folderTreeIds(folders,id);setFolders(old=>old.filter(f=>!removed.has(f.id)));setWords(old=>old.filter(w=>!removed.has(w.folderId)));if(removed.has(selectedFolder))setSelectedFolder("all");}
  function importBulk(){const lines=bulkText.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);const incoming:Word[]=[];for(const line of lines){const p=line.split(/[\t;|]/).map(x=>x.trim());const word=p[0]||"";if(!word||words.some(w=>norm(w.word)===norm(word))||incoming.some(w=>norm(w.word)===norm(word)))continue;incoming.push({id:uid(),word,meaning:p[1]||"",category:p[2]||"",level:p[3]||"نامشخص",definition:p[4]||"",example:p[5]||"",exampleFa:p[6]||"",synonyms:p[7]||"",antonyms:p[8]||"",folderId:selectedFolder==="all"?"":selectedFolder,createdAt:Date.now(),correct:0,reviews:0});}
@@ -102,7 +114,7 @@ export default function Home(){
    </>}
   </section>}
   {modal&&<div className="modal-backdrop" onClick={()=>setModal(null)}><div className="modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>{modal==="add"?(editing?"ویرایش واژه":"افزودن واژه"):modal==="bulk"?"ورود گروهی واژه‌ها":modal==="folder"?"ساخت پوشه":"جزئیات واژه"}</h2><button className="icon-btn" onClick={()=>setModal(null)}><X/></button></div>
-   {modal==="add"&&<><div className="form-field"><label>واژه یا عبارت انگلیسی *</label><input className="field" dir="ltr" value={form.word} onChange={e=>setForm(v=>({...v,word:e.target.value}))}/></div><button className="btn" disabled={enriching||!form.word.trim()} onClick={autofill}><Sparkles size={15}/>{enriching?"در حال دریافت…":"تکمیل خودکار اطلاعات"}</button><div className="form-field"><label>معنی فارسی *</label><input className="field" value={form.meaning} onChange={e=>setForm(v=>({...v,meaning:e.target.value}))}/></div><div className="form-grid">{([["category","دسته‌بندی دلخواه"],["level","سطح CEFR"]] as const).map(([k,l])=><div className="form-field" key={k}><label>{l}</label><input className="field" value={form[k]} onChange={e=>setForm(v=>({...v,[k]:e.target.value}))}/></div>)}</div><div className="form-field"><label>پوشه</label><select className="field" value={form.folderId} onChange={e=>setForm(v=>({...v,folderId:e.target.value}))}><option value="">بدون پوشه</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></div>{([["definition","تعریف انگلیسی"],["example","مثال انگلیسی"],["exampleFa","ترجمهٔ مثال"],["synonyms","مترادف‌ها"],["antonyms","متضادها"]] as const).map(([k,l])=><div className="form-field" key={k}><label>{l}</label><textarea className="field" rows={k==="definition"||k==="example"?2:1} value={form[k]} onChange={e=>setForm(v=>({...v,[k]:e.target.value}))}/></div>)}<div className="form-actions"><button className="btn btn-primary" onClick={saveWord}>ذخیره واژه</button><button className="btn" onClick={()=>setModal(null)}>انصراف</button></div></>}
+   {modal==="add"&&<><div className="form-field"><label>واژه یا عبارت انگلیسی</label><div className="word-entry-line"><input className="field" dir="ltr" autoComplete="off" autoFocus value={form.word} onChange={e=>setForm(v=>({...v,word:e.target.value}))} placeholder="Type an English word…"/><button className="word-sound" type="button" aria-label="شنیدن تلفظ واژه" title="شنیدن تلفظ" disabled={!form.word.trim()} onClick={()=>speak(form.word)}><Volume2 size={18}/></button></div><div className="muted">{enriching?"در حال تکمیل خودکار اطلاعات واژه…":form.meaning?"اطلاعات واژه تکمیل شد.":"با وارد کردن کلمه، معنی و اطلاعات آن خودکار دریافت می‌شود."}</div></div><div className="form-field"><label>پوشه (اختیاری)</label><select className="field" value={form.folderId} onChange={e=>setForm(v=>({...v,folderId:e.target.value}))}><option value="">بدون پوشه</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></div><div className="form-actions"><button className="btn btn-primary" disabled={!form.word.trim()||enriching} onClick={saveWord}>ذخیره واژه</button><button className="btn" onClick={()=>setModal(null)}>انصراف</button></div></>}
    {modal==="folder"&&<><div className="form-field"><label>نام پوشه</label><input className="field" value={folderName} onChange={e=>setFolderName(e.target.value)} placeholder="مثلاً Academic English"/></div><div className="form-field"><label>زیرمجموعهٔ کدام پوشه؟ (اختیاری)</label><select className="field" value={parentFolder} onChange={e=>setParentFolder(e.target.value)}><option value="">پوشهٔ اصلی</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></div><button className="btn btn-primary" onClick={createFolder}>ساخت پوشه</button></>}
    {modal==="bulk"&&<><p className="muted">هر خط یک واژه. ستون‌ها را با Tab یا ; جدا کن: واژه انگلیسی؛ معنی فارسی؛ دسته‌بندی؛ سطح؛ تعریف؛ مثال؛ ترجمه مثال؛ مترادف؛ متضاد</p><textarea className="field" rows={9} value={bulkText} onChange={e=>setBulkText(e.target.value)} placeholder={"resilient;تاب‌آور;Academic;B2\nsubtle;ظریف;General;C1"}/><div className="form-field"><label>پوشهٔ مقصد</label><select className="field" value={selectedFolder==="all"?"":selectedFolder} onChange={e=>setSelectedFolder(e.target.value||"all")}><option value="">بدون پوشه</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></div><button className="btn btn-primary" onClick={importBulk}>وارد کردن واژه‌ها</button></>}
    {modal==="detail"&&selected&&<><div className="detail-hero"><div className="detail-word">{selected.word}</div><div className="detail-meaning">{selected.meaning}</div><button className="btn btn-small" onClick={()=>speak(selected.word)}><Volume2 size={15}/> شنیدن تلفظ</button></div>{([["تعریف",selected.definition],["مثال",selected.example],["ترجمهٔ مثال",selected.exampleFa],["مترادف‌ها",selected.synonyms],["متضادها",selected.antonyms],["دسته‌بندی",selected.category],["سطح",selected.level],["پوشه",folders.find(f=>f.id===selected.folderId)?.name||"بدون پوشه"]] as const).map(([l,v])=><div className="detail-section" key={l}><h3>{l}</h3><p dir={l==="مثال"||l==="تعریف"?"ltr":"auto"}>{v||"—"}</p></div>)}</>}
