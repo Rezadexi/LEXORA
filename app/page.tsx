@@ -22,7 +22,27 @@ function uid(){return typeof crypto!=="undefined"&&"randomUUID" in crypto?crypto
 function norm(v:string){return v.normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ");}
 function speak(value:string,rate=0.88){if(!("speechSynthesis" in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(value);u.lang="en-US";u.rate=rate;window.speechSynthesis.speak(u);}
 function folderTreeIds(folders:FolderItem[],rootId:string){const ids=new Set<string>([rootId]);let changed=true;while(changed){changed=false;for(const folder of folders){if(folder.parentId&&ids.has(folder.parentId)&&!ids.has(folder.id)){ids.add(folder.id);changed=true;}}}return ids;}
-async function translate(value:string){const q=value.trim();if(!q)return "";try{const cache=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"{}");if(cache[norm(q)])return cache[norm(q)];}catch{}try{const r=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fa&dt=t&q="+encodeURIComponent(q));const d:unknown=await r.json();const first=Array.isArray(d)?d[0]:undefined;const out=Array.isArray(first)?first.map((x:unknown)=>Array.isArray(x)?String(x[0]??""):"").join(""):"";if(out){try{const c=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"{}");c[norm(q)]=out;localStorage.setItem(TRANSLATION_CACHE_KEY,JSON.stringify(c));}catch{}return out;}}catch{}return "";}
+async function translate(value:string){
+ const q=value.trim();if(!q)return "";
+ try{const cache=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"{}");if(cache[norm(q)])return cache[norm(q)];}catch{}
+ const urls=[
+  "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fa&dt=t&q="+encodeURIComponent(q),
+  "https://api.mymemory.translated.net/get?q="+encodeURIComponent(q)+"&langpair=en|fa"
+ ];
+ for(let i=0;i<urls.length;i++){
+  try{
+   const response=await fetch(urls[i],{signal:AbortSignal.timeout(12000)});
+   if(!response.ok)continue;
+   const data:unknown=await response.json();
+   let out="";
+   if(i===0){const first=Array.isArray(data)?data[0]:undefined;out=Array.isArray(first)?first.map((x:unknown)=>Array.isArray(x)?String(x[0]??""):"").join(""):"";}
+   else{const responseData=(data as {responseData?:{translatedText?:string}})?.responseData;out=typeof responseData?.translatedText==="string"?responseData.translatedText:"";}
+   out=out.replace(/&quot;/g,'"').replace(/&#39;/g,"'").trim();
+   if(out){try{const cache=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"{}");cache[norm(q)]=out;localStorage.setItem(TRANSLATION_CACHE_KEY,JSON.stringify(cache));}catch{}return out;}
+  }catch{}
+ }
+ return "";
+}
 
 type EnrichmentPatch = Partial<Pick<Word,"meaning"|"meaningNote"|"root"|"origin"|"category"|"definition"|"example"|"exampleFa"|"synonyms"|"antonyms">>;
 export default function Home(){
@@ -37,64 +57,77 @@ export default function Home(){
  const [choice,setChoice]=useState(""),[typed,setTyped]=useState(""),[checked,setChecked]=useState(false),[matchAnswers,setMatchAnswers]=useState<Record<string,string>>({});
  const [stageCorrect,setStageCorrect]=useState(0),[wordStageCorrect,setWordStageCorrect]=useState(0),[wordScores,setWordScores]=useState<Record<string,{correct:number;answered:number}>>({}),[sessionDone,setSessionDone]=useState(false);
  async function enrichSavedWord(id:string, term:string){
+   const cleanTerm=term.trim();
+   if(!cleanTerm)return;
    setEnrichingWordId(id);
+   setNotice("در حال دریافت اطلاعات «"+cleanTerm+"» از منابع واژگان…");
    const patch:EnrichmentPatch={};
-   const [dictionaryResult,lemmaResult]=await Promise.allSettled([
-     fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(term)),
-     fetch("https://api.lexidata.dev/api/v1/words/"+encodeURIComponent(term))
-   ]);
-   if(dictionaryResult.status==="fulfilled"&&dictionaryResult.value.ok){
-     try{
-       const data:unknown=await dictionaryResult.value.json();
-       type Def={definition?:string;example?:string;synonyms?:string[];antonyms?:string[]};
-       type Meaning={partOfSpeech?:string;definitions?:Def[];synonyms?:string[];antonyms?:string[]};
-       type Entry={origin?:string;meanings?:Meaning[]};
-       const entry=Array.isArray(data)?data[0] as Entry|undefined:undefined;
-       const meanings=entry?.meanings||[];
-       const definitions=meanings.flatMap(m=>(m.definitions||[]).map(d=>d.definition||"")).filter(Boolean);
-       const examples=meanings.flatMap(m=>(m.definitions||[]).map(d=>d.example||"")).filter(Boolean);
-       const synonyms=[...new Set(meanings.flatMap(m=>[...(m.synonyms||[]),...(m.definitions||[]).flatMap(d=>d.synonyms||[])]))].slice(0,12);
-       const antonyms=[...new Set(meanings.flatMap(m=>[...(m.antonyms||[]),...(m.definitions||[]).flatMap(d=>d.antonyms||[])]))].slice(0,12);
-       if(entry?.origin)patch.origin=entry.origin;
-       if(definitions[0])patch.definition=definitions[0];
-       if(examples[0])patch.example=examples[0];
-       if(synonyms.length)patch.synonyms=synonyms.join(", ");
-       if(antonyms.length)patch.antonyms=antonyms.join(", ");
-       const parts=[...new Set(meanings.map(m=>m.partOfSpeech).filter(Boolean))];
-       if(parts.length)patch.category=parts.join(", ");
-     }catch{}
+   const request=(url:string)=>fetch(url,{signal:AbortSignal.timeout(14000)});
+   try{
+     const [dictionaryResult,lemmaResult,synonymResult,antonymResult]=await Promise.allSettled([
+       request("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(cleanTerm)),
+       request("https://api.lexidata.dev/api/v1/words/"+encodeURIComponent(cleanTerm)),
+       request("https://api.datamuse.com/words?rel_syn="+encodeURIComponent(cleanTerm)+"&max=10"),
+       request("https://api.datamuse.com/words?rel_ant="+encodeURIComponent(cleanTerm)+"&max=10")
+     ]);
+     if(dictionaryResult.status==="fulfilled"&&dictionaryResult.value.ok){
+       try{
+         const data:unknown=await dictionaryResult.value.json();
+         type Def={definition?:string;example?:string;synonyms?:string[];antonyms?:string[]};
+         type Meaning={partOfSpeech?:string;definitions?:Def[];synonyms?:string[];antonyms?:string[]};
+         type Entry={origin?:string;meanings?:Meaning[]};
+         const entry=Array.isArray(data)?data[0] as Entry|undefined:undefined;
+         const meanings=entry?.meanings||[];
+         const definitions=meanings.flatMap(m=>(m.definitions||[]).map(d=>d.definition||"")).filter(Boolean);
+         const examples=meanings.flatMap(m=>(m.definitions||[]).map(d=>d.example||"")).filter(Boolean);
+         const synonyms=[...new Set(meanings.flatMap(m=>[...(m.synonyms||[]),...(m.definitions||[]).flatMap(d=>d.synonyms||[])]))].slice(0,10);
+         const antonyms=[...new Set(meanings.flatMap(m=>[...(m.antonyms||[]),...(m.definitions||[]).flatMap(d=>d.antonyms||[])]))].slice(0,10);
+         if(entry?.origin)patch.origin=entry.origin;
+         if(definitions[0])patch.definition=definitions[0];
+         if(examples[0])patch.example=examples[0];
+         if(synonyms.length)patch.synonyms=synonyms.join(", ");
+         if(antonyms.length)patch.antonyms=antonyms.join(", ");
+         const parts=[...new Set(meanings.map(m=>m.partOfSpeech).filter(Boolean))];
+         if(parts.length)patch.category=parts.join(", ");
+       }catch{}
+     }
+     if(lemmaResult.status==="fulfilled"&&lemmaResult.value.ok){
+       try{
+         const data:unknown=await lemmaResult.value.json();
+         const obj=(data&&typeof data==="object"&&"data" in data?(data as {data:unknown}).data:data) as {word?:string}|undefined;
+         const lemma=typeof obj?.word==="string"?obj.word.trim():"";
+         if(lemma&&norm(lemma)!==norm(cleanTerm))patch.root=lemma;
+       }catch{}
+     }
+     const parseDatamuse=async(result:PromiseSettledResult<Response>)=>{
+       if(result.status!=="fulfilled"||!result.value.ok)return [];
+       try{const data:unknown=await result.value.json();return Array.isArray(data)?data.map((x:unknown)=>x&&typeof x==="object"&&"word" in x?String((x as {word:unknown}).word):"").filter(Boolean):[];}catch{return [];}
+     };
+     const [extraSynonyms,extraAntonyms]=await Promise.all([parseDatamuse(synonymResult),parseDatamuse(antonymResult)]);
+     if(extraSynonyms.length)patch.synonyms=[...new Set([...(patch.synonyms||"").split(",").map(x=>x.trim()).filter(Boolean),...extraSynonyms])].slice(0,12).join(", ");
+     if(extraAntonyms.length)patch.antonyms=[...new Set([...(patch.antonyms||"").split(",").map(x=>x.trim()).filter(Boolean),...extraAntonyms])].slice(0,12).join(", ");
+     const translatedMeaning=await translate(cleanTerm);
+     if(translatedMeaning)patch.meaning=translatedMeaning;
+     if(patch.definition){const note=await translate(patch.definition);if(note)patch.meaningNote=note;}
+     if(patch.example){const exampleFa=await translate(patch.example);if(exampleFa)patch.exampleFa=exampleFa;}
+     let filled=0;
+     const merge=(word:Word)=>{
+       const next={...word};
+       (Object.keys(patch) as Array<keyof EnrichmentPatch>).forEach(key=>{
+         const value=patch[key];
+         if(typeof value==="string"&&value.trim()&&!String(next[key]||"").trim()){(next as Word)[key]=value as never;filled++;}
+       });
+       return next;
+     };
+     setWords(old=>old.map(w=>w.id===id?merge(w):w));
+     setSelected(old=>old?.id===id?merge(old):old);
+     if(filled)setNotice("تکمیل واژهٔ «"+cleanTerm+"» انجام شد؛ "+filled+" فیلد جدید ذخیره شد.");
+     else setNotice("برای «"+cleanTerm+"» اطلاعات تازه‌ای از منابع در دسترس دریافت نشد. ممکن است منابع برای این واژه پاسخ ندهند یا اتصال مرورگر محدود باشد.");
+   }catch(error){
+     setNotice("دریافت اطلاعات ناموفق بود. اتصال اینترنت را بررسی کن و دوباره روی تکمیل اطلاعات بزن.");
+   }finally{
+     setEnrichingWordId(old=>old===id?null:old);
    }
-   if(lemmaResult.status==="fulfilled"&&lemmaResult.value.ok){
-     try{
-       const data:unknown=await lemmaResult.value.json();
-       const obj=(data&&typeof data==="object"&&"data" in data?(data as {data:unknown}).data:data) as {word?:string}|undefined;
-       const lemma=typeof obj?.word==="string"?obj.word.trim():"";
-       if(lemma&&norm(lemma)!==norm(term))patch.root=lemma;
-     }catch{}
-   }
-   const translatedMeaning=await translate(term);
-   if(translatedMeaning)patch.meaning=translatedMeaning;
-   if(patch.definition){const note=await translate(patch.definition);if(note)patch.meaningNote=note;}
-   if(patch.example){const exampleFa=await translate(patch.example);if(exampleFa)patch.exampleFa=exampleFa;}
-   setWords(old=>old.map(w=>{
-     if(w.id!==id)return w;
-     const next={...w};
-     (Object.keys(patch) as Array<keyof EnrichmentPatch>).forEach(key=>{
-       const value=patch[key];
-       if(typeof value==="string"&&value.trim()&&!String(next[key]||"").trim())(next as Word)[key]=value as never;
-     });
-     return next;
-   }));
-   setSelected(old=>{
-     if(!old||old.id!==id)return old;
-     const next={...old};
-     (Object.keys(patch) as Array<keyof EnrichmentPatch>).forEach(key=>{
-       const value=patch[key];
-       if(typeof value==="string"&&value.trim()&&!String(next[key]||"").trim())(next as Word)[key]=value as never;
-     });
-     return next;
-   });
-   setEnrichingWordId(old=>old===id?null:old);
  }
  const stages:Stage[]=["en-fa","fa-en","pronunciation","spelling","matching"];
  const stageNames=["انگلیسی به فارسی","فارسی به انگلیسی","تشخیص تلفظ","املای کلمه","وصل‌کردنی"];
