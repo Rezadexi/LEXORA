@@ -10,19 +10,19 @@
 html{background:var(--bg);scroll-behavior:smooth}
 body{
  margin:0;min-height:100vh;color:var(--text);font-family:"Vazirmatn",system-ui,sans-serif;
- background:
-  radial-gradient(ellipse at 50% -18%,rgba(144,196,222,.26),transparent 42%),
-  radial-gradient(ellipse at 8% 35%,rgba(33,112,151,.22),transparent 34%),
-  radial-gradient(ellipse at 95% 78%,rgba(30,91,119,.19),transparent 35%),
-  linear-gradient(155deg,#07111a 0%,#0a1a27 48%,#07111a 100%);
+ background-color:#061321;
+ background-image:
+  linear-gradient(180deg,rgba(3,13,24,.58) 0%,rgba(4,17,30,.76) 48%,rgba(3,12,22,.88) 100%),
+  url("https://images.unsplash.com/photo-1797431430777-a73156c957f0?auto=format&fit=crop&fm=jpg&q=88&w=3000");
+ background-position:center,center 28%;
+ background-size:cover;
  background-attachment:fixed;
 }
 body:before{
- content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.34;
+ content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.58;
  background:
-  radial-gradient(ellipse at 20% 28%,rgba(211,238,249,.18),transparent 2%,transparent 12%),
-  radial-gradient(ellipse at 78% 20%,rgba(175,219,239,.12),transparent 2%,transparent 14%),
-  linear-gradient(180deg,transparent 58%,rgba(1,8,14,.62));
+  radial-gradient(ellipse at 50% 0%,rgba(116,190,224,.2),transparent 46%),
+  linear-gradient(180deg,rgba(3,13,24,.05),rgba(2,9,17,.42));
 }
 button,input,select,textarea{font:inherit;-webkit-tap-highlight-color:transparent}
 button{cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s,transform .2s,color .2s}
@@ -45,7 +45,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 h1,h2,h3,p{margin-top:0}
 .hero{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(270px,.72fr);gap:17px;margin-bottom:17px}
 .panel{position:relative;overflow:hidden;border:1px solid rgba(211,236,248,.15);border-radius:25px;background:linear-gradient(145deg,rgba(32,52,67,.76),rgba(9,22,33,.79));backdrop-filter:blur(24px) saturate(135%);-webkit-backdrop-filter:blur(24px) saturate(135%);box-shadow:0 20px 70px rgba(0,0,0,.27),inset 0 1px 0 rgba(255,255,255,.08)}
-.hero-main{min-height:270px;padding:34px 36px;isolation:isolate}
+.hero-main{min-height:270px;padding:34px 36px;isolation:isolate;background-image:linear-gradient(90deg,rgba(5,18,30,.91) 0%,rgba(5,18,30,.72) 58%,rgba(5,18,30,.3) 100%),url("https://images.unsplash.com/photo-1797431430777-a73156c957f0?auto=format&fit=crop&fm=jpg&q=88&w=1800");background-size:cover;background-position:center 42%}
 .hero-main:before{content:"LEXORA";position:absolute;z-index:-1;right:25px;bottom:-38px;color:rgba(220,244,255,.035);font:800 clamp(90px,15vw,190px) "DM Sans",sans-serif;letter-spacing:-8px;direction:ltr}
 .hero-main:after{content:"";position:absolute;z-index:-1;width:390px;height:390px;right:-110px;top:-215px;border-radius:50%;border:1px solid rgba(159,222,248,.18);box-shadow:0 0 0 28px rgba(159,222,248,.025),0 0 0 58px rgba(159,222,248,.02),0 0 0 92px rgba(159,222,248,.015)}
 .hero h1{max-width:680px;margin:17px 0 9px;font-size:clamp(27px,4vw,42px);line-height:1.55;letter-spacing:-1.3px}
