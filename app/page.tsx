@@ -25,65 +25,6 @@ function folderTreeIds(folders:FolderItem[],rootId:string){const ids=new Set<str
 async function translate(value:string){const q=value.trim();if(!q)return "";try{const cache=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"{}");if(cache[norm(q)])return cache[norm(q)];}catch{}try{const r=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fa&dt=t&q="+encodeURIComponent(q));const d:unknown=await r.json();const first=Array.isArray(d)?d[0]:undefined;const out=Array.isArray(first)?first.map((x:unknown)=>Array.isArray(x)?String(x[0]??""):"").join(""):"";if(out){try{const c=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"{}");c[norm(q)]=out;localStorage.setItem(TRANSLATION_CACHE_KEY,JSON.stringify(c));}catch{}return out;}}catch{}return "";}
 
 type EnrichmentPatch = Partial<Pick<Word,"meaning"|"meaningNote"|"root"|"origin"|"category"|"definition"|"example"|"exampleFa"|"synonyms"|"antonyms">>;
-async function enrichSavedWord(id:string, term:string){
-  const patch:EnrichmentPatch={};
-  const [dictionaryResult,lemmaResult]=await Promise.allSettled([
-    fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(term)),
-    fetch("https://api.lexidata.dev/api/v1/words/"+encodeURIComponent(term))
-  ]);
-  if(dictionaryResult.status==="fulfilled"&&dictionaryResult.value.ok){
-    try{
-      const data:unknown=await dictionaryResult.value.json();
-      type Def={definition?:string;example?:string;synonyms?:string[];antonyms?:string[]};
-      type Meaning={partOfSpeech?:string;definitions?:Def[];synonyms?:string[];antonyms?:string[]};
-      type Entry={origin?:string;meanings?:Meaning[]};
-      const entry=Array.isArray(data)?data[0] as Entry|undefined:undefined;
-      const meanings=entry?.meanings||[];
-      const definitions=meanings.flatMap(m=>(m.definitions||[]).map(d=>d.definition||"")).filter(Boolean);
-      const examples=meanings.flatMap(m=>(m.definitions||[]).map(d=>d.example||"")).filter(Boolean);
-      const synonyms=[...new Set(meanings.flatMap(m=>[...(m.synonyms||[]),...(m.definitions||[]).flatMap(d=>d.synonyms||[])]))].slice(0,12);
-      const antonyms=[...new Set(meanings.flatMap(m=>[...(m.antonyms||[]),...(m.definitions||[]).flatMap(d=>d.antonyms||[])]))].slice(0,12);
-      if(entry?.origin)patch.origin=entry.origin;
-      if(definitions[0])patch.definition=definitions[0];
-      if(examples[0])patch.example=examples[0];
-      if(synonyms.length)patch.synonyms=synonyms.join(", ");
-      if(antonyms.length)patch.antonyms=antonyms.join(", ");
-      const parts=[...new Set(meanings.map(m=>m.partOfSpeech).filter(Boolean))];
-      if(parts.length)patch.category=parts.join(", ");
-    }catch{}
-  }
-  if(lemmaResult.status==="fulfilled"&&lemmaResult.value.ok){
-    try{
-      const data:unknown=await lemmaResult.value.json();
-      const obj=(data&&typeof data==="object"&&"data" in data?(data as {data:unknown}).data:data) as {word?:string}|undefined;
-      const lemma=typeof obj?.word==="string"?obj.word.trim():"";
-      if(lemma&&norm(lemma)!==norm(term))patch.root=lemma;
-    }catch{}
-  }
-  const translatedMeaning=await translate(term);
-  if(translatedMeaning)patch.meaning=translatedMeaning;
-  if(patch.definition){const note=await translate(patch.definition);if(note)patch.meaningNote=note;}
-  if(patch.example){const exampleFa=await translate(patch.example);if(exampleFa)patch.exampleFa=exampleFa;}
-  setWords(old=>old.map(w=>{
-    if(w.id!==id)return w;
-    const next={...w};
-    (Object.keys(patch) as Array<keyof EnrichmentPatch>).forEach(key=>{
-      const value=patch[key];
-      if(typeof value==="string"&&value.trim()&&!String(next[key]||"").trim())(next as Word)[key]=value as never;
-    });
-    return next;
-  }));
-  setSelected(old=>{
-    if(!old||old.id!==id)return old;
-    const next={...old};
-    (Object.keys(patch) as Array<keyof EnrichmentPatch>).forEach(key=>{
-      const value=patch[key];
-      if(typeof value==="string"&&value.trim()&&!String(next[key]||"").trim())(next as Word)[key]=value as never;
-    });
-    return next;
-  });
-}
-
 export default function Home(){
  const [words,setWords]=useState<Word[]>([]),[folders,setFolders]=useState<FolderItem[]>([]);
  const [hydrated,setHydrated]=useState(false),[query,setQuery]=useState(""),[selectedFolder,setSelectedFolder]=useState("all");
@@ -94,6 +35,64 @@ export default function Home(){
  const [learning,setLearning]=useState(false),[queue,setQueue]=useState<Question[]>([]),[sessionWords,setSessionWords]=useState<Word[]>([]),[wordIndex,setWordIndex]=useState(0),[stageIndex,setStageIndex]=useState(0);
  const [choice,setChoice]=useState(""),[typed,setTyped]=useState(""),[checked,setChecked]=useState(false),[matchAnswers,setMatchAnswers]=useState<Record<string,string>>({});
  const [stageCorrect,setStageCorrect]=useState(0),[wordStageCorrect,setWordStageCorrect]=useState(0),[wordScores,setWordScores]=useState<Record<string,{correct:number;answered:number}>>({}),[sessionDone,setSessionDone]=useState(false);
+ async function enrichSavedWord(id:string, term:string){
+   const patch:EnrichmentPatch={};
+   const [dictionaryResult,lemmaResult]=await Promise.allSettled([
+     fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(term)),
+     fetch("https://api.lexidata.dev/api/v1/words/"+encodeURIComponent(term))
+   ]);
+   if(dictionaryResult.status==="fulfilled"&&dictionaryResult.value.ok){
+     try{
+       const data:unknown=await dictionaryResult.value.json();
+       type Def={definition?:string;example?:string;synonyms?:string[];antonyms?:string[]};
+       type Meaning={partOfSpeech?:string;definitions?:Def[];synonyms?:string[];antonyms?:string[]};
+       type Entry={origin?:string;meanings?:Meaning[]};
+       const entry=Array.isArray(data)?data[0] as Entry|undefined:undefined;
+       const meanings=entry?.meanings||[];
+       const definitions=meanings.flatMap(m=>(m.definitions||[]).map(d=>d.definition||"")).filter(Boolean);
+       const examples=meanings.flatMap(m=>(m.definitions||[]).map(d=>d.example||"")).filter(Boolean);
+       const synonyms=[...new Set(meanings.flatMap(m=>[...(m.synonyms||[]),...(m.definitions||[]).flatMap(d=>d.synonyms||[])]))].slice(0,12);
+       const antonyms=[...new Set(meanings.flatMap(m=>[...(m.antonyms||[]),...(m.definitions||[]).flatMap(d=>d.antonyms||[])]))].slice(0,12);
+       if(entry?.origin)patch.origin=entry.origin;
+       if(definitions[0])patch.definition=definitions[0];
+       if(examples[0])patch.example=examples[0];
+       if(synonyms.length)patch.synonyms=synonyms.join(", ");
+       if(antonyms.length)patch.antonyms=antonyms.join(", ");
+       const parts=[...new Set(meanings.map(m=>m.partOfSpeech).filter(Boolean))];
+       if(parts.length)patch.category=parts.join(", ");
+     }catch{}
+   }
+   if(lemmaResult.status==="fulfilled"&&lemmaResult.value.ok){
+     try{
+       const data:unknown=await lemmaResult.value.json();
+       const obj=(data&&typeof data==="object"&&"data" in data?(data as {data:unknown}).data:data) as {word?:string}|undefined;
+       const lemma=typeof obj?.word==="string"?obj.word.trim():"";
+       if(lemma&&norm(lemma)!==norm(term))patch.root=lemma;
+     }catch{}
+   }
+   const translatedMeaning=await translate(term);
+   if(translatedMeaning)patch.meaning=translatedMeaning;
+   if(patch.definition){const note=await translate(patch.definition);if(note)patch.meaningNote=note;}
+   if(patch.example){const exampleFa=await translate(patch.example);if(exampleFa)patch.exampleFa=exampleFa;}
+   setWords(old=>old.map(w=>{
+     if(w.id!==id)return w;
+     const next={...w};
+     (Object.keys(patch) as Array<keyof EnrichmentPatch>).forEach(key=>{
+       const value=patch[key];
+       if(typeof value==="string"&&value.trim()&&!String(next[key]||"").trim())(next as Word)[key]=value as never;
+     });
+     return next;
+   }));
+   setSelected(old=>{
+     if(!old||old.id!==id)return old;
+     const next={...old};
+     (Object.keys(patch) as Array<keyof EnrichmentPatch>).forEach(key=>{
+       const value=patch[key];
+       if(typeof value==="string"&&value.trim()&&!String(next[key]||"").trim())(next as Word)[key]=value as never;
+     });
+     return next;
+   });
+ }
  const stages:Stage[]=["en-fa","fa-en","pronunciation","spelling","matching"];
  const stageNames=["انگلیسی به فارسی","فارسی به انگلیسی","تشخیص تلفظ","املای کلمه","وصل‌کردنی"];
  useEffect(()=>{try{
