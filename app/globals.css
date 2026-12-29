@@ -200,3 +200,86 @@ body:after{
  background-position:center;background-size:cover;background-repeat:no-repeat;
  mask-image:linear-gradient(to bottom,transparent 4%,#000 26%,#000 82%,transparent 100%);
 }
+
+
+/* LEXORA — winter forest / arctic glass visual refresh */
+:root{
+ --bg:#06111b;
+ --panel:rgba(12,27,40,.76);
+ --panel2:rgba(25,47,63,.76);
+ --border:rgba(202,235,250,.16);
+ --text:#f2f8fc;
+ --muted:#a9bfcc;
+ --ice:#b8edff;
+ --ice-strong:#73d2f5;
+}
+body{
+ background-color:#06111b;
+ background-image:
+  linear-gradient(180deg,rgba(3,12,20,.72),rgba(4,16,26,.88) 58%,#06111b 100%),
+  url("https://images.unsplash.com/photo-1418985991508-e47386d96a71?auto=format&fit=crop&w=2400&q=88");
+ background-size:cover;
+ background-position:center top;
+ background-attachment:fixed;
+}
+body:before{
+ z-index:0;
+ opacity:.7;
+ background:
+  radial-gradient(ellipse at 50% 12%,rgba(93,177,218,.18),transparent 42%),
+  linear-gradient(90deg,rgba(2,10,17,.24),transparent 48%,rgba(2,10,17,.24)),
+  linear-gradient(180deg,transparent 45%,rgba(2,9,15,.68));
+}
+body:after{z-index:0;opacity:.13}
+.app-shell{position:relative;z-index:1}
+.topbar{
+ position:sticky;top:0;z-index:20;
+ margin-left:-22px;margin-right:-22px;padding:13px 22px 16px;
+ background:rgba(5,16,26,.72);
+ border:1px solid rgba(202,235,250,.09);
+ border-top:0;border-radius:0 0 20px 20px;
+ backdrop-filter:blur(24px) saturate(145%);
+ box-shadow:0 12px 40px rgba(0,0,0,.2);
+}
+.brand-mark{
+ border-radius:50%;
+ background:linear-gradient(145deg,#f0fbff,#a9e5fb 55%,#397d9c);
+ box-shadow:0 0 30px rgba(110,207,244,.24),inset 0 1px 0 #fff;
+}
+.panel,.stat,.words-panel,.side-panel{
+ border-color:rgba(210,238,250,.16);
+ background:linear-gradient(145deg,rgba(30,52,68,.76),rgba(5,18,29,.82));
+ box-shadow:0 22px 70px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.09);
+ backdrop-filter:blur(25px) saturate(145%);
+ -webkit-backdrop-filter:blur(25px) saturate(145%);
+}
+.hero-main{
+ background:
+  linear-gradient(100deg,rgba(4,17,28,.8),rgba(9,29,44,.53)),
+  url("https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1800&q=85") center 48%/cover;
+}
+.hero-main:before{color:rgba(229,247,255,.07)}
+.hero-main:after{border-color:rgba(190,235,252,.2)}
+.daily-panel{
+ background:
+  linear-gradient(145deg,rgba(17,39,54,.78),rgba(5,18,29,.86)),
+  url("https://images.unsplash.com/photo-1418985991508-e47386d96a71?auto=format&fit=crop&w=1200&q=80") center/cover;
+}
+.stat{background:linear-gradient(145deg,rgba(35,59,76,.79),rgba(7,22,34,.86))}
+.word-row,.quick-action,.category-card,.star-question{
+ background:rgba(5,18,29,.36);
+ border-color:rgba(207,236,249,.12);
+}
+.word-row:hover,.quick-action:hover{background:rgba(113,192,224,.1)}
+.btn{border-color:rgba(204,236,250,.19);background:rgba(209,239,250,.07)}
+.btn-primary{background:linear-gradient(135deg,#d4f5ff,#7acff0);color:#08202b}
+.field{background:rgba(2,12,20,.7);border-color:rgba(202,235,250,.17)}
+.modal{background:linear-gradient(145deg,rgba(25,47,63,.99),rgba(4,16,26,.99))}
+@media(max-width:640px){
+ .topbar{margin-left:-11px;margin-right:-11px;padding:11px 11px 13px;border-radius:0 0 16px 16px}
+ .hero-main{background-position:center;background-size:cover}
+}
+@media(prefers-reduced-motion:no-preference){
+ .panel,.stat{animation:frostIn .55s ease both}
+ @keyframes frostIn{from{opacity:.82;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+}
