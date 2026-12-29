@@ -283,3 +283,46 @@ body:after{z-index:0;opacity:.13}
  .panel,.stat{animation:frostIn .55s ease both}
  @keyframes frostIn{from{opacity:.82;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 }
+
+
+/* Consistent dark native controls: selects, option menus and file inputs. */
+:root{color-scheme:dark}
+.field,select.field,input.field,textarea.field{color-scheme:dark}
+select.field{
+ appearance:none;
+ background-color:rgba(3,14,23,.82);
+ color:#edf8fd;
+ border-color:rgba(190,229,247,.2);
+}
+select.field option,select option{
+ background:#102536;
+ color:#edf8fd;
+}
+select.field optgroup{background:#102536;color:#b9eaff}
+input[type="file"]{
+ max-width:100%;
+ padding:9px 11px;
+ border:1px solid rgba(202,235,250,.17);
+ border-radius:12px;
+ background:rgba(3,14,23,.72);
+ color:#dceef6;
+ color-scheme:dark;
+}
+input[type="file"]::file-selector-button{
+ margin-inline-end:12px;
+ padding:8px 12px;
+ border:1px solid rgba(159,222,247,.25);
+ border-radius:9px;
+ background:rgba(111,194,228,.14);
+ color:#c8f1ff;
+ cursor:pointer;
+}
+input[type="file"]::file-selector-button:hover{background:rgba(111,194,228,.24)}
+.folder-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.folder-exam{white-space:nowrap;padding:7px 9px;font-size:10px}
+.folder-manage{gap:10px}
+.folder-manage>button:first-child{flex:1}
+@media(max-width:640px){
+ .folder-actions{gap:4px}
+ .folder-exam{padding:6px 7px;font-size:9px}
+}
