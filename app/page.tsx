@@ -23,6 +23,67 @@ function norm(v:string){return v.normalize("NFKC").trim().toLowerCase().replace(
 function speak(value:string,rate=0.88){if(!("speechSynthesis" in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(value);u.lang="en-US";u.rate=rate;window.speechSynthesis.speak(u);}
 function folderTreeIds(folders:FolderItem[],rootId:string){const ids=new Set<string>([rootId]);let changed=true;while(changed){changed=false;for(const folder of folders){if(folder.parentId&&ids.has(folder.parentId)&&!ids.has(folder.id)){ids.add(folder.id);changed=true;}}}return ids;}
 async function translate(value:string){const q=value.trim();if(!q)return "";try{const cache=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"{}");if(cache[norm(q)])return cache[norm(q)];}catch{}try{const r=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fa&dt=t&q="+encodeURIComponent(q));const d:unknown=await r.json();const first=Array.isArray(d)?d[0]:undefined;const out=Array.isArray(first)?first.map((x:unknown)=>Array.isArray(x)?String(x[0]??""):"").join(""):"";if(out){try{const c=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"{}");c[norm(q)]=out;localStorage.setItem(TRANSLATION_CACHE_KEY,JSON.stringify(c));}catch{}return out;}}catch{}return "";}
+
+type EnrichmentPatch = Partial<Pick<Word,"meaning"|"meaningNote"|"root"|"origin"|"category"|"definition"|"example"|"exampleFa"|"synonyms"|"antonyms">>;
+async function enrichSavedWord(id:string, term:string){
+  const patch:EnrichmentPatch={};
+  const [dictionaryResult,lemmaResult]=await Promise.allSettled([
+    fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(term)),
+    fetch("https://api.lexidata.dev/api/v1/words/"+encodeURIComponent(term))
+  ]);
+  if(dictionaryResult.status==="fulfilled"&&dictionaryResult.value.ok){
+    try{
+      const data:unknown=await dictionaryResult.value.json();
+      type Def={definition?:string;example?:string;synonyms?:string[];antonyms?:string[]};
+      type Meaning={partOfSpeech?:string;definitions?:Def[];synonyms?:string[];antonyms?:string[]};
+      type Entry={origin?:string;meanings?:Meaning[]};
+      const entry=Array.isArray(data)?data[0] as Entry|undefined:undefined;
+      const meanings=entry?.meanings||[];
+      const definitions=meanings.flatMap(m=>(m.definitions||[]).map(d=>d.definition||"")).filter(Boolean);
+      const examples=meanings.flatMap(m=>(m.definitions||[]).map(d=>d.example||"")).filter(Boolean);
+      const synonyms=[...new Set(meanings.flatMap(m=>[...(m.synonyms||[]),...(m.definitions||[]).flatMap(d=>d.synonyms||[])]))].slice(0,12);
+      const antonyms=[...new Set(meanings.flatMap(m=>[...(m.antonyms||[]),...(m.definitions||[]).flatMap(d=>d.antonyms||[])]))].slice(0,12);
+      if(entry?.origin)patch.origin=entry.origin;
+      if(definitions[0])patch.definition=definitions[0];
+      if(examples[0])patch.example=examples[0];
+      if(synonyms.length)patch.synonyms=synonyms.join(", ");
+      if(antonyms.length)patch.antonyms=antonyms.join(", ");
+      const parts=[...new Set(meanings.map(m=>m.partOfSpeech).filter(Boolean))];
+      if(parts.length)patch.category=parts.join(", ");
+    }catch{}
+  }
+  if(lemmaResult.status==="fulfilled"&&lemmaResult.value.ok){
+    try{
+      const data:unknown=await lemmaResult.value.json();
+      const obj=(data&&typeof data==="object"&&"data" in data?(data as {data:unknown}).data:data) as {word?:string}|undefined;
+      const lemma=typeof obj?.word==="string"?obj.word.trim():"";
+      if(lemma&&norm(lemma)!==norm(term))patch.root=lemma;
+    }catch{}
+  }
+  const translatedMeaning=await translate(term);
+  if(translatedMeaning)patch.meaning=translatedMeaning;
+  if(patch.definition){const note=await translate(patch.definition);if(note)patch.meaningNote=note;}
+  if(patch.example){const exampleFa=await translate(patch.example);if(exampleFa)patch.exampleFa=exampleFa;}
+  setWords(old=>old.map(w=>{
+    if(w.id!==id)return w;
+    const next={...w};
+    (Object.keys(patch) as Array<keyof EnrichmentPatch>).forEach(key=>{
+      const value=patch[key];
+      if(typeof value==="string"&&value.trim()&&!String(next[key]||"").trim())(next as Word)[key]=value as never;
+    });
+    return next;
+  }));
+  setSelected(old=>{
+    if(!old||old.id!==id)return old;
+    const next={...old};
+    (Object.keys(patch) as Array<keyof EnrichmentPatch>).forEach(key=>{
+      const value=patch[key];
+      if(typeof value==="string"&&value.trim()&&!String(next[key]||"").trim())(next as Word)[key]=value as never;
+    });
+    return next;
+  });
+}
+
 export default function Home(){
  const [words,setWords]=useState<Word[]>([]),[folders,setFolders]=useState<FolderItem[]>([]);
  const [hydrated,setHydrated]=useState(false),[query,setQuery]=useState(""),[selectedFolder,setSelectedFolder]=useState("all");
@@ -50,9 +111,10 @@ export default function Home(){
  function openAdd(){setEditing(null);setForm({...emptyForm,folderId:selectedFolder==="all"?"":selectedFolder});setModal("add");}
  function openEdit(w:Word){setEditing(w.id);setForm({...w});setModal("add");}
  function saveWord(){const w=form.word.trim();if(!w){setNotice("ابتدا واژه انگلیسی را وارد کن.");return;}
-  if(editing){setWords(old=>old.map(x=>x.id===editing?{...x,...form,word:w}:x));}
-  else setWords(old=>[{...form,word:w,id:uid(),createdAt:Date.now(),correct:0,reviews:0},...old]);
-  setModal(null);setNotice(editing?"واژه ویرایش شد.":"واژه اضافه شد.");}
+  let targetId="";
+  if(editing){targetId=editing;setWords(old=>old.map(x=>x.id===editing?{...x,...form,word:w}:x));}
+  else{targetId=uid();const created:Word={...form,word:w,id:targetId,createdAt:Date.now(),correct:0,reviews:0};setWords(old=>[created,...old]);}
+  setModal(null);setNotice("واژه ذخیره شد؛ موتور مستقل در پس‌زمینه اطلاعات قابل‌دسترسی را تکمیل می‌کند.");void enrichSavedWord(targetId,w);}
  async function autofill(requestId?:number){if(!form.word.trim())return;const activeId=requestId??(++autofillRequestRef.current);setEnriching(true);setNotice("");try{
   const term=form.word.trim();let meaning=form.meaning,definition=form.definition,example=form.example,synonyms=form.synonyms,antonyms=form.antonyms,level=form.level,origin=form.origin,root=form.root;
   // Lexidata returns canonical lemmas for inflected forms (e.g. running -> run).
@@ -76,7 +138,7 @@ export default function Home(){
  function createFolder(){const name=folderName.trim();if(!name)return;setFolders(old=>[...old,{id:uid(),name,parentId:parentFolder||null}]);setFolderName("");setParentFolder("");setModal(null);}
  function deleteFolder(id:string){if(!confirm("این پوشه، تمام زیرپوشه‌ها و واژه‌های داخل آن حذف شوند؟"))return;const removed=folderTreeIds(folders,id);setFolders(old=>old.filter(f=>!removed.has(f.id)));setWords(old=>old.filter(w=>!removed.has(w.folderId)));if(removed.has(selectedFolder))setSelectedFolder("all");}
  function importBulk(){const lines=bulkText.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);const incoming:Word[]=[];for(const line of lines){const p=line.split(/[\t;|]/).map(x=>x.trim());const word=p[0]||"";if(!word||words.some(w=>norm(w.word)===norm(word))||incoming.some(w=>norm(w.word)===norm(word)))continue;incoming.push({id:uid(),word,meaning:p[1]||"",meaningNote:"",root:"",origin:"",category:p[2]||"",level:p[3]||"نامشخص",definition:p[4]||"",example:p[5]||"",exampleFa:p[6]||"",synonyms:p[7]||"",antonyms:p[8]||"",folderId:selectedFolder==="all"?"":selectedFolder,createdAt:Date.now(),correct:0,reviews:0});}
-  setWords(old=>[...incoming,...old]);setBulkText("");setModal(null);setNotice(`${incoming.length} واژه وارد شد. برای موارد بدون معنی، از تکمیل خودکار استفاده کن.`);}
+  setWords(old=>[...incoming,...old]);setBulkText("");setModal(null);setNotice(incoming.length+" واژه وارد شد؛ تکمیل خودکار اطلاعات در پس‌زمینه آغاز شد.");void (async()=>{for(const item of incoming)await enrichSavedWord(item.id,item.word);})();}
  function exportBackup(){const blob=new Blob([JSON.stringify({version:2,words,folders},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="lexora-backup.json";a.click();URL.revokeObjectURL(url);}
  function importBackup(file:File){const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(String(reader.result||"{}"));if(!Array.isArray(data.words)||!Array.isArray(data.folders))throw new Error("invalid");if(!confirm("محتوای فعلی بانک با اطلاعات نسخهٔ پشتیبان جایگزین شود؟"))return;setWords(data.words);setFolders(data.folders);setNotice("نسخهٔ پشتیبان بازیابی شد.");}catch{setNotice("فایل پشتیبان معتبر نیست.");}};reader.readAsText(file);}
  function shuffle<T,>(items:T[]){const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
@@ -116,7 +178,7 @@ export default function Home(){
    </>}
   </section>}
   {modal&&<div className="modal-backdrop" onClick={()=>setModal(null)}><div className="modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>{modal==="add"?(editing?"ویرایش واژه":"افزودن واژه"):modal==="bulk"?"ورود گروهی واژه‌ها":modal==="folder"?"ساخت پوشه":"جزئیات واژه"}</h2><button className="icon-btn" onClick={()=>setModal(null)}><X/></button></div>
-   {modal==="add"&&<><div className="form-field"><label>واژه یا عبارت انگلیسی</label><div className="word-entry-line"><input className="field" dir="ltr" autoComplete="off" autoFocus value={form.word} onChange={e=>setForm(v=>({...v,word:e.target.value}))} placeholder="Type an English word…"/><button className="word-sound" type="button" aria-label="شنیدن تلفظ واژه" title="شنیدن تلفظ" disabled={!form.word.trim()} onClick={()=>speak(form.word)}><Volume2 size={18}/></button><button className="word-sound" type="button" aria-label="تکمیل دستی اطلاعات واژه" title="دریافت معنی و اطلاعات واژه" disabled={!form.word.trim()||enriching} onClick={requestAutofill}><Sparkles size={18}/></button></div><div className="muted">{enriching?"در حال دریافت اطلاعات…":"پس از کامل‌کردن واژه، روی آیکون تکمیل اطلاعات بزن."}</div></div><div className="form-field"><label>معنی فارسی (قابل ویرایش)</label><input className="field" value={form.meaning} onChange={e=>setForm(v=>({...v,meaning:e.target.value}))} placeholder="معنی اصلی واژه"/><textarea className="field" rows={2} value={form.meaningNote} onChange={e=>setForm(v=>({...v,meaningNote:e.target.value}))} placeholder="معنی یا توضیح اضافه‌ای که خودت می‌خواهی ثبت کنی…"/></div><div className="form-field"><label>Root / هسته یا ریشهٔ سازندهٔ واژه</label><input className="field" dir="ltr" value={form.root} onChange={e=>setForm(v=>({...v,root:e.target.value}))} placeholder="شکل پایهٔ صرفی؛ مثلاً run"/><div className="muted">با تکمیل اطلاعات، شکل پایهٔ صرفی واژه دریافت می‌شود؛ اگر شکل پایهٔ متفاوتی پیدا نشود، می‌توانی این فیلد را دستی وارد کنی.</div></div>{form.origin&&<div className="form-field"><label>خاستگاه تاریخی (Etymology)</label><div className="field" dir="ltr">{form.origin}</div><div className="muted">خاستگاه تاریخی با ریشهٔ سازندهٔ امروزی کلمه یکی نیست.</div></div>}<div className="form-field"><label>پوشه (اختیاری)</label><select className="field" value={form.folderId} onChange={e=>setForm(v=>({...v,folderId:e.target.value}))}><option value="">بدون پوشه</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></div><div className="form-actions"><button className="btn btn-primary" disabled={!form.word.trim()||enriching} onClick={saveWord}>ذخیره واژه</button><button className="btn" onClick={()=>setModal(null)}>انصراف</button></div></>}
+   {modal==="add"&&<><div className="form-field"><label>واژه یا عبارت انگلیسی</label><div className="word-entry-line"><input className="field" dir="ltr" autoComplete="off" autoFocus value={form.word} onChange={e=>setForm(v=>({...v,word:e.target.value}))} placeholder="Type an English word…"/><button className="word-sound" type="button" aria-label="شنیدن تلفظ واژه" title="شنیدن تلفظ" disabled={!form.word.trim()} onClick={()=>speak(form.word)}><Volume2 size={18}/></button><button className="word-sound" type="button" aria-label="تکمیل دستی اطلاعات واژه" title="دریافت معنی و اطلاعات واژه" disabled={!form.word.trim()||enriching} onClick={requestAutofill}><Sparkles size={18}/></button></div><div className="muted">{enriching?"در حال دریافت اطلاعات…":"پس از ذخیره، اطلاعات واژه به‌صورت خودکار در پس‌زمینه تکمیل می‌شود؛ آیکون ستاره برای تلاش مجدد است."}</div></div><div className="form-field"><label>معنی فارسی (قابل ویرایش)</label><input className="field" value={form.meaning} onChange={e=>setForm(v=>({...v,meaning:e.target.value}))} placeholder="معنی اصلی واژه"/><textarea className="field" rows={2} value={form.meaningNote} onChange={e=>setForm(v=>({...v,meaningNote:e.target.value}))} placeholder="معنی یا توضیح اضافه‌ای که خودت می‌خواهی ثبت کنی…"/></div><div className="form-field"><label>Root / هسته یا ریشهٔ سازندهٔ واژه</label><input className="field" dir="ltr" value={form.root} onChange={e=>setForm(v=>({...v,root:e.target.value}))} placeholder="شکل پایهٔ صرفی؛ مثلاً run"/><div className="muted">با تکمیل اطلاعات، شکل پایهٔ صرفی واژه دریافت می‌شود؛ اگر شکل پایهٔ متفاوتی پیدا نشود، می‌توانی این فیلد را دستی وارد کنی.</div></div>{form.origin&&<div className="form-field"><label>خاستگاه تاریخی (Etymology)</label><div className="field" dir="ltr">{form.origin}</div><div className="muted">خاستگاه تاریخی با ریشهٔ سازندهٔ امروزی کلمه یکی نیست.</div></div>}<div className="form-field"><label>پوشه (اختیاری)</label><select className="field" value={form.folderId} onChange={e=>setForm(v=>({...v,folderId:e.target.value}))}><option value="">بدون پوشه</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></div><div className="form-actions"><button className="btn btn-primary" disabled={!form.word.trim()||enriching} onClick={saveWord}>ذخیره واژه</button><button className="btn" onClick={()=>setModal(null)}>انصراف</button></div></>}
    {modal==="folder"&&<><div className="form-field"><label>نام پوشه</label><input className="field" value={folderName} onChange={e=>setFolderName(e.target.value)} placeholder="مثلاً Academic English"/></div><div className="form-field"><label>زیرمجموعهٔ کدام پوشه؟ (اختیاری)</label><select className="field" value={parentFolder} onChange={e=>setParentFolder(e.target.value)}><option value="">پوشهٔ اصلی</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></div><button className="btn btn-primary" onClick={createFolder}>ساخت پوشه</button></>}
    {modal==="bulk"&&<><p className="muted">هر خط یک واژه. ستون‌ها را با Tab یا ; جدا کن: واژه انگلیسی؛ معنی فارسی؛ دسته‌بندی؛ سطح؛ تعریف؛ مثال؛ ترجمه مثال؛ مترادف؛ متضاد</p><textarea className="field" rows={9} value={bulkText} onChange={e=>setBulkText(e.target.value)} placeholder={"resilient;تاب‌آور;Academic;B2\nsubtle;ظریف;General;C1"}/><div className="form-field"><label>پوشهٔ مقصد</label><select className="field" value={selectedFolder==="all"?"":selectedFolder} onChange={e=>setSelectedFolder(e.target.value||"all")}><option value="">بدون پوشه</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></div><button className="btn btn-primary" onClick={importBulk}>وارد کردن واژه‌ها</button></>}
    {modal==="detail"&&selected&&<><div className="detail-hero"><div className="detail-word">{selected.word}</div><div className="detail-meaning">{selected.meaning}</div><button className="btn btn-small" onClick={()=>speak(selected.word)}><Volume2 size={15}/> شنیدن تلفظ</button></div>{([["تعریف",selected.definition],["معنی تکمیلی",selected.meaningNote],["ریشه / هسته",selected.root],["خاستگاه تاریخی",selected.origin],["مثال",selected.example],["ترجمهٔ مثال",selected.exampleFa],["مترادف‌ها",selected.synonyms],["متضادها",selected.antonyms],["دسته‌بندی",selected.category],["سطح",selected.level],["پوشه",folders.find(f=>f.id===selected.folderId)?.name||"بدون پوشه"]] as const).map(([l,v])=><div className="detail-section" key={l}><h3>{l}</h3><p dir={l==="مثال"||l==="تعریف"?"ltr":"auto"}>{v||"—"}</p></div>)}</>}
