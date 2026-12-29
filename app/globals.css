@@ -233,3 +233,48 @@ body{background-image:linear-gradient(180deg,rgba(4,13,22,.48),rgba(4,13,22,.76)
 @media(min-resolution:2dppx){
  body,.hero-main,.daily-panel{background-size:cover;background-repeat:no-repeat}
 }
+
+
+/* User-selected Unsplash winter photographs: frosted tree + snowy pine */
+:root{
+ --winter-tree:url("https://images.unsplash.com/photo-1696879008077-24eba6ce3d42?auto=format&fit=crop&fm=jpg&q=90&w=3000");
+ --winter-pine:url("https://images.unsplash.com/photo-1609701622737-160b30e20406?auto=format&fit=crop&fm=jpg&q=90&w=3000");
+}
+body{
+ background-color:#07121d;
+ background-image:linear-gradient(180deg,rgba(3,13,24,.34) 0%,rgba(3,13,24,.60) 52%,rgba(3,13,24,.78) 100%),var(--winter-tree);
+ background-position:center,center 42%;
+ background-size:cover;
+ background-repeat:no-repeat;
+ background-attachment:fixed;
+}
+.hero-main{
+ background-image:linear-gradient(90deg,rgba(4,17,29,.57) 0%,rgba(4,17,29,.32) 60%,rgba(4,17,29,.16) 100%),var(--winter-tree);
+ background-size:cover;
+ background-position:center 45%;
+ background-repeat:no-repeat;
+}
+.daily-panel{
+ background-image:linear-gradient(145deg,rgba(5,20,32,.52),rgba(5,20,32,.66)),var(--winter-pine);
+ background-size:cover;
+ background-position:center 42%;
+ background-repeat:no-repeat;
+}
+.words-panel{
+ background-image:linear-gradient(145deg,rgba(14,32,45,.76),rgba(5,18,29,.83)),var(--winter-pine);
+ background-size:cover;
+ background-position:center;
+}
+.side-panel{
+ background-image:linear-gradient(145deg,rgba(15,34,48,.75),rgba(5,18,29,.83)),var(--winter-pine);
+ background-size:cover;
+ background-position:center;
+}
+.panel,.stat{
+ background-color:rgba(7,22,34,.58);
+}
+@media(max-width:640px){
+ body{background-position:center,54% center;background-attachment:scroll}
+ .hero-main{background-position:58% center}
+ .daily-panel{background-position:center}
+}
