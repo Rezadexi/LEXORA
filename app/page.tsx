@@ -173,12 +173,28 @@ export default function Home(){
  function createFolder(){const name=folderName.trim();if(!name)return;setFolders(old=>[...old,{id:uid(),name,parentId:parentFolder||null}]);setFolderName("");setParentFolder("");setModal(null);}
  function deleteFolder(id:string){if(!confirm("این پوشه، تمام زیرپوشه‌ها و واژه‌های داخل آن حذف شوند؟"))return;const removed=folderTreeIds(folders,id);setFolders(old=>old.filter(f=>!removed.has(f.id)));setWords(old=>old.filter(w=>!removed.has(w.folderId)));if(removed.has(selectedFolder))setSelectedFolder("all");}
  function handleBulkPaste(e:React.ClipboardEvent<HTMLInputElement>,rowIndex:number,column:"word"|"meaning"){
-  const pasted=e.clipboardData.getData("text");
-  if(!pasted.includes("\n")&&!pasted.includes("\t"))return;
+  const pasted=e.clipboardData.getData("text/plain")||e.clipboardData.getData("text");
+  // Clipboard data may use LF, CRLF, standalone CR, or Unicode line separators.
+  const normalized=pasted.replace(/\r\n?/g,"\n").replace(/[\u2028\u2029]/g,"\n");
+  if(!/[\n\t]/.test(normalized))return;
   e.preventDefault();
-  const lines=pasted.replace(/\r/g,"").split("\n");
-  if(lines[lines.length-1]==="")lines.pop();
-  setBulkRows(old=>{const next=[...old];lines.slice(0,100-rowIndex).forEach((line,offset)=>{const cells=line.split("\t");const index=rowIndex+offset;next[index]={...next[index],[column]:cells[0].trim(),...(cells.length>1&&column==="word"?{meaning:cells[1].trim()}:{}),...(cells.length>2&&column==="word"?{smart:cells[2].trim()}: {})};});return next;});
+  const lines=normalized.split("\n").filter(line=>line.trim().length>0);
+  if(!lines.length)return;
+  setBulkRows(old=>{
+   const next=[...old];
+   lines.slice(0,Math.max(0,100-rowIndex)).forEach((line,offset)=>{
+    const cells=line.split("\t");
+    const index=rowIndex+offset;
+    if(index>=100)return;
+    next[index]={
+     ...next[index],
+     [column]:(cells[0]||"").trim(),
+     ...(cells.length>1&&column==="word"?{meaning:(cells[1]||"").trim()}:{}),
+     ...(cells.length>2&&column==="word"?{smart:(cells[2]||"").trim()}: {})
+    };
+   });
+   return next;
+  });
  }
  async function generateSmartMeanings(){
   const targets=bulkRows.map((row,index)=>({index,word:row.word.trim()})).filter(x=>x.word);
