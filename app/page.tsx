@@ -173,12 +173,21 @@ export default function Home(){
  function createFolder(){const name=folderName.trim();if(!name)return;setFolders(old=>[...old,{id:uid(),name,parentId:parentFolder||null}]);setFolderName("");setParentFolder("");setModal(null);}
  function deleteFolder(id:string){if(!confirm("این پوشه، تمام زیرپوشه‌ها و واژه‌های داخل آن حذف شوند؟"))return;const removed=folderTreeIds(folders,id);setFolders(old=>old.filter(f=>!removed.has(f.id)));setWords(old=>old.filter(w=>!removed.has(w.folderId)));if(removed.has(selectedFolder))setSelectedFolder("all");}
  function handleBulkPaste(e:React.ClipboardEvent<HTMLInputElement>,rowIndex:number,column:"word"|"meaning"){
-  const pasted=e.clipboardData.getData("text/plain")||e.clipboardData.getData("text");
-  // Clipboard data may use LF, CRLF, standalone CR, or Unicode line separators.
-  const normalized=pasted.replace(/\r\n?/g,"\n").replace(/[\u2028\u2029]/g,"\n");
+  const plain=e.clipboardData.getData("text/plain")||e.clipboardData.getData("text")||"";
+  const html=e.clipboardData.getData("text/html")||"";
+  // Some mobile apps expose Persian copied lists as HTML paragraphs rather than plain-text newlines.
+  const htmlAsText=html
+   .replace(/<\/(?:p|div|li|tr|h[1-6])\s*>/gi,"\n")
+   .replace(/<br\s*\/?>/gi,"\n")
+   .replace(/<[^>]*>/g,"")
+   .replace(/&nbsp;|&#160;/gi," ")
+   .replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">")
+   .replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'");
+  const pasted=plain.trim()?plain:htmlAsText;
+  const normalized=pasted.replace(/\r\n?/g,"\n").replace(/[\u0085\u2028\u2029]/g,"\n");
   if(!/[\n\t]/.test(normalized))return;
   e.preventDefault();
-  const lines=normalized.split("\n").filter(line=>line.trim().length>0);
+  const lines=normalized.split("\n").map(line=>line.trim()).filter(Boolean);
   if(!lines.length)return;
   setBulkRows(old=>{
    const next=[...old];
