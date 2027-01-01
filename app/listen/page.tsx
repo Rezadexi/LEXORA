@@ -97,6 +97,32 @@ export default function ListeningPractice() {
     });
   };
 
+  // Standalone diagnostic button: isolated from the automatic listening sequence.
+  const testPersianMeaning = () => {
+    const meaning = (selectedWords[index]?.meaning || "").trim();
+    if (!meaning) {
+      setMessage("برای این واژه معنی فارسی ثبت نشده است.");
+      return;
+    }
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(meaning);
+      utterance.lang = "fa-IR";
+      utterance.rate = 0.85;
+      utterance.onerror = () => {
+        const audio = new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&q=" + encodeURIComponent(meaning));
+        audioRef.current = audio;
+        audio.onended = () => { audioRef.current = null; };
+        audio.onerror = () => { audioRef.current = null; setMessage("پخش آزمایشی فارسی ناموفق بود."); };
+        audio.play().catch(() => { audioRef.current = null; setMessage("مرورگر اجازهٔ پخش صدای آزمایشی را نداد."); });
+      };
+      window.speechSynthesis.speak(utterance);
+      setMessage("درخواست تلفظ معنی فارسی ارسال شد.");
+    } else {
+      setMessage("مرورگر از قابلیت گفتار پشتیبانی نمی‌کند.");
+    }
+  };
+
   const speakCurrent = useCallback((at: number) => {
     const list = wordsRef.current;
     if (!playingRef.current || !list.length || at >= list.length) {
@@ -263,6 +289,7 @@ export default function ListeningPractice() {
         <div className="listening-word-card">
           <div className="listening-count">{selectedWords.length ? `واژهٔ ${index + 1} از ${selectedWords.length}` : "مجموعه خالی است"}</div>
           <div className="listening-word" dir="ltr">{current?.word || "LEXORA"}</div>\n          {current?.meaning?.trim() && <div className="listening-meaning" dir="auto">{current.meaning}</div>}
+          {current?.meaning?.trim() && <button type="button" className="btn" onClick={testPersianMeaning} style={{ marginTop: "12px" }}><Volume2 size={16}/> تلفظ معنی فارسی</button>}
           <div className="listening-subtitle">{playing ? "در حال پخش؛ با دقت گوش کن…" : "برای شروع، دکمهٔ پخش را بزن."}</div>
           <div className="listening-progress"><span style={{ width: `${progress}%` }}/></div>
         </div>
