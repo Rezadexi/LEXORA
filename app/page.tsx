@@ -174,11 +174,11 @@ export default function Home(){
  function deleteFolder(id:string){if(!confirm("این پوشه، تمام زیرپوشه‌ها و واژه‌های داخل آن حذف شوند؟"))return;const removed=folderTreeIds(folders,id);setFolders(old=>old.filter(f=>!removed.has(f.id)));setWords(old=>old.filter(w=>!removed.has(w.folderId)));if(removed.has(selectedFolder))setSelectedFolder("all");}
  function handleBulkPaste(e:React.ClipboardEvent<HTMLInputElement>,rowIndex:number,column:"word"|"meaning"){
   const pasted=e.clipboardData.getData("text");
-  if(!pasted.includes("\\n")&&!pasted.includes("\\t"))return;
+  if(!pasted.includes("\n")&&!pasted.includes("\t"))return;
   e.preventDefault();
-  const lines=pasted.replace(/\\r/g,"").split("\\n");
+  const lines=pasted.replace(/\r/g,"").split("\n");
   if(lines[lines.length-1]==="")lines.pop();
-  setBulkRows(old=>{const next=[...old];lines.slice(0,100-rowIndex).forEach((line,offset)=>{const cells=line.split("\\t");const index=rowIndex+offset;next[index]={...next[index],[column]:cells[0].trim(),...(cells.length>1&&column==="word"?{meaning:cells[1].trim()}:{}),...(cells.length>2&&column==="word"?{smart:cells[2].trim()}: {})};});return next;});
+  setBulkRows(old=>{const next=[...old];lines.slice(0,100-rowIndex).forEach((line,offset)=>{const cells=line.split("\t");const index=rowIndex+offset;next[index]={...next[index],[column]:cells[0].trim(),...(cells.length>1&&column==="word"?{meaning:cells[1].trim()}:{}),...(cells.length>2&&column==="word"?{smart:cells[2].trim()}: {})};});return next;});
  }
  async function generateSmartMeanings(){
   const targets=bulkRows.map((row,index)=>({index,word:row.word.trim()})).filter(x=>x.word);
