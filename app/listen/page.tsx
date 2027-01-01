@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Headphones, Pause, Play, RotateCcw, SkipBack, SkipForward, Volume2 } from "lucide-react";
 
-type Word = { id: string; word: string; folderId: string };
+type Word = { id: string; word: string; meaning?: string; meaningNote?: string; folderId: string };
 type FolderItem = { id: string; name: string; parentId: string | null };
 
 const WORDS_KEY = "lexora.words.v2";
@@ -91,19 +91,40 @@ export default function ListeningPractice() {
       setMessage("مرورگر این دستگاه از پخش گفتار پشتیبانی نمی‌کند.");
       return;
     }
-    const utterance = new SpeechSynthesisUtterance(item.word);
-    utterance.lang = "en-US";
-    utterance.rate = rateRef.current;
-    utterance.onend = () => {
+    const speakNextWord = () => {
       if (!playingRef.current) return;
       timerRef.current = setTimeout(() => speakCurrent(at + 1), gapRef.current * 1000);
     };
-    utterance.onerror = () => {
+    const meaning = (item.meaning || "").trim();
+    const english = new SpeechSynthesisUtterance(item.word);
+    english.lang = "en-US";
+    english.rate = rateRef.current;
+    english.onend = () => {
       if (!playingRef.current) return;
-      setMessage("پخش این واژه با مشکل روبه‌رو شد؛ می‌توانی دوباره تلاش کنی.");
-      timerRef.current = setTimeout(() => speakCurrent(at + 1), gapRef.current * 1000);
+      if (!meaning) {
+        speakNextWord();
+        return;
+      }
+      timerRef.current = setTimeout(() => {
+        if (!playingRef.current) return;
+        const persian = new SpeechSynthesisUtterance(meaning);
+        persian.lang = "fa-IR";
+        persian.rate = rateRef.current;
+        persian.onend = speakNextWord;
+        persian.onerror = () => {
+          if (!playingRef.current) return;
+          setMessage("صدای فارسی برای این معنی در دستگاه پیدا نشد؛ پخش واژه‌های بعدی ادامه دارد.");
+          speakNextWord();
+        };
+        window.speechSynthesis.speak(persian);
+      }, gapRef.current * 1000);
     };
-    window.speechSynthesis.speak(utterance);
+    english.onerror = () => {
+      if (!playingRef.current) return;
+      setMessage("پخش تلفظ انگلیسی این واژه با مشکل روبه‌رو شد؛ واژهٔ بعدی پخش می‌شود.");
+      speakNextWord();
+    };
+    window.speechSynthesis.speak(english);
   }, []);
 
   const start = useCallback(() => {
@@ -192,7 +213,7 @@ export default function ListeningPractice() {
 
         <div className="listening-word-card">
           <div className="listening-count">{selectedWords.length ? `واژهٔ ${index + 1} از ${selectedWords.length}` : "مجموعه خالی است"}</div>
-          <div className="listening-word" dir="ltr">{current?.word || "LEXORA"}</div>
+          <div className="listening-word" dir="ltr">{current?.word || "LEXORA"}</div>\n          {current?.meaning?.trim() && <div className="listening-meaning" dir="auto">{current.meaning}</div>}
           <div className="listening-subtitle">{playing ? "در حال پخش؛ با دقت گوش کن…" : "برای شروع، دکمهٔ پخش را بزن."}</div>
           <div className="listening-progress"><span style={{ width: `${progress}%` }}/></div>
         </div>
