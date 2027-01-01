@@ -314,7 +314,7 @@ body{
 .bulk-table-wrap{max-height:54vh;overflow:auto;border:1px solid rgba(190,224,241,.17);border-radius:14px;background:rgba(3,14,23,.3);overscroll-behavior:contain}
 .bulk-table{width:100%;min-width:680px;border-collapse:separate;border-spacing:0;table-layout:fixed}
 .bulk-table th{position:sticky;top:0;z-index:2;padding:10px 8px;border-bottom:1px solid rgba(190,224,241,.17);background:rgba(13,32,46,.97);color:#cce7f5;font-size:10px;font-weight:600;text-align:center}
-.bulk-table th:nth-child(1){width:52px}.bulk-table th:nth-child(2){width:29%}.bulk-table th:nth-child(3){width:29%}.bulk-table th:nth-child(4){width:32%}
+.bulk-table th:nth-child(1){width:33.33%}.bulk-table th:nth-child(2){width:33.33%}.bulk-table th:nth-child(3){width:33.34%}
 .bulk-table td{height:40px;padding:3px 5px;border-bottom:1px solid rgba(190,224,241,.075);border-left:1px solid rgba(190,224,241,.06)}
 .bulk-table tr:last-child td{border-bottom:0}
 .bulk-table tbody tr:focus-within{background:rgba(125,207,239,.055)}
