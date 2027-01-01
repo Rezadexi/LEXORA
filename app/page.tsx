@@ -185,10 +185,11 @@ export default function Home(){
   if(!targets.length){setNotice("ابتدا کلمه‌ها را در ستون اول وارد کن.");return;}
   setBulkBusy(true);setNotice("در حال دریافت معنی هوشمند برای "+targets.length+" واژه…");
   let completed=0;
-  for(const target of targets){
-   const meaning=await translate(target.word);
-   setBulkRows(old=>old.map((row,index)=>index===target.index?{...row,smart:meaning||"معنی در دسترس نیست"}:row));
-   completed++;
+  for(let start=0;start<targets.length;start+=5){
+   const batch=targets.slice(start,start+5);
+   const results=await Promise.all(batch.map(async target=>({index:target.index,meaning:await translate(target.word)})));
+   setBulkRows(old=>old.map((row,index)=>{const result=results.find(item=>item.index===index);return result?{...row,smart:result.meaning||"معنی در دسترس نیست"}:row;}));
+   completed+=batch.length;
    setNotice("معنی هوشمند "+completed+" از "+targets.length+" واژه بررسی شد.");
   }
   setBulkBusy(false);setNotice("بررسی معنی هوشمند تمام شد. معنی‌های پیشنهادی را با ترجمه‌های خودت مقایسه کن.");
@@ -253,7 +254,7 @@ export default function Home(){
    {modal==="folder"&&<><div className="form-field"><label>نام پوشه</label><input className="field" value={folderName} onChange={e=>setFolderName(e.target.value)} placeholder="مثلاً Academic English"/></div><div className="form-field"><label>زیرمجموعهٔ کدام پوشه؟ (اختیاری)</label><select className="field" value={parentFolder} onChange={e=>setParentFolder(e.target.value)}><option value="">پوشهٔ اصلی</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></div><button className="btn btn-primary" onClick={createFolder}>ساخت پوشه</button></>}
    {modal==="bulk"&&<>
     <div className="bulk-intro"><p>تا ۱۰۰ واژه را یک‌جا وارد کن. هر خطی که کپی می‌کنی در ردیف جداگانه قرار می‌گیرد؛ لازم نیست برای هر کلمه جداگانه کلیک کنی.</p><div className="bulk-counter"><strong>{bulkRows.filter(r=>r.word.trim()).length}</strong><span>از ۱۰۰ واژه</span></div></div>
-    <div className="bulk-table-wrap"><table className="bulk-table"><thead><tr><th className="bulk-number">ردیف</th><th>واژهٔ انگلیسی</th><th>معنی‌ای که نوشتم</th><th><button className="btn btn-small bulk-smart-btn" type="button" disabled={bulkBusy||!bulkRows.some(r=>r.word.trim())} onClick={()=>void generateSmartMeanings()}><Sparkles size={13}/>{bulkBusy?"در حال بررسی…":"معنی هوشمند"}</button></th></tr></thead><tbody>{bulkRows.map((row,index)=><tr key={index}><td className="bulk-number">{String(index+1).padStart(2,"0")}</td><td><input className="bulk-cell bulk-english" dir="ltr" value={row.word} placeholder="English word" onPaste={e=>handleBulkPaste(e,index,"word")} onChange={e=>setBulkRows(old=>old.map((r,i)=>i===index?{...r,word:e.target.value,smart:""}:r))}/></td><td><input className="bulk-cell" value={row.meaning} placeholder="معنی فارسی" onPaste={e=>handleBulkPaste(e,index,"meaning")} onChange={e=>setBulkRows(old=>old.map((r,i)=>i===index?{...r,meaning:e.target.value}:r))}/></td><td><div className="bulk-smart-result">{row.smart||<span>—</span>}</div></td></tr>)}</tbody></table></div>
+    <div className="bulk-table-wrap"><table className="bulk-table"><thead><tr><th>واژهٔ انگلیسی</th><th>معنی‌ای که نوشتم</th><th><button className="btn btn-small bulk-smart-btn" type="button" disabled={bulkBusy||!bulkRows.some(r=>r.word.trim())} onClick={()=>void generateSmartMeanings()}><Sparkles size={13}/>{bulkBusy?"در حال بررسی…":"معنی هوشمند"}</button></th></tr></thead><tbody>{bulkRows.map((row,index)=><tr key={index}><td><input className="bulk-cell bulk-english" dir="ltr" value={row.word} placeholder="English word" onPaste={e=>handleBulkPaste(e,index,"word")} onChange={e=>setBulkRows(old=>old.map((r,i)=>i===index?{...r,word:e.target.value,smart:""}:r))}/></td><td><input className="bulk-cell" value={row.meaning} placeholder="معنی فارسی" onPaste={e=>handleBulkPaste(e,index,"meaning")} onChange={e=>setBulkRows(old=>old.map((r,i)=>i===index?{...r,meaning:e.target.value}:r))}/></td><td><div className="bulk-smart-result">{row.smart||<span>—</span>}</div></td></tr>)}</tbody></table></div>
     <div className="bulk-hint"><Sparkles size={14}/> «معنی هوشمند» فقط پیشنهاد ترجمه را در ستون سوم نمایش می‌دهد و معنی‌ای را که خودت نوشته‌ای تغییر نمی‌دهد.</div>
     <div className="form-field"><label>پوشهٔ مقصد</label><select className="field" value={selectedFolder==="all"?"":selectedFolder} onChange={e=>setSelectedFolder(e.target.value||"all")}><option value="">بدون پوشه</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
     <div className="form-actions"><button className="btn btn-primary" disabled={!bulkRows.some(r=>r.word.trim())||bulkBusy} onClick={importBulk}><Upload size={15}/> وارد کردن واژه‌ها</button><button className="btn" type="button" onClick={()=>setBulkRows(Array.from({length:100},()=>({word:"",meaning:"",smart:""})))}>پاک‌کردن جدول</button></div>
