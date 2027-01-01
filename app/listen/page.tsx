@@ -35,7 +35,6 @@ export default function ListeningPractice() {
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState("");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const playingRef = useRef(false);
   const indexRef = useRef(0);
   const wordsRef = useRef<Word[]>([]);
@@ -73,55 +72,7 @@ export default function ListeningPractice() {
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = null;
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
-    if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; audioRef.current = null; }
   }, []);
-
-  const playPersianAudioFallback = (meaning: string, onDone: () => void) => {
-    // Google Translate's audio endpoint is used only when the device has no Persian voice.
-    const audio = new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&q=" + encodeURIComponent(meaning));
-    audioRef.current = audio;
-    audio.onended = () => { audioRef.current = null; onDone(); };
-    audio.onerror = () => {
-      audioRef.current = null;
-      if (playingRef.current) {
-        setMessage("صدای فارسی در این دستگاه در دسترس نیست و پخش آنلاین معنی هم ناموفق بود. اتصال اینترنت و صدای گفتار فارسی گوشی را بررسی کن.");
-        onDone();
-      }
-    };
-    audio.play().catch(() => {
-      audioRef.current = null;
-      if (playingRef.current) {
-        setMessage("پخش صدای فارسی توسط مرورگر مسدود شد. یک‌بار پخش را متوقف و دوباره شروع کن.");
-        onDone();
-      }
-    });
-  };
-
-  // Standalone diagnostic button: isolated from the automatic listening sequence.
-  const testPersianMeaning = () => {
-    const meaning = (selectedWords[index]?.meaning || "").trim();
-    if (!meaning) {
-      setMessage("برای این واژه معنی فارسی ثبت نشده است.");
-      return;
-    }
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(meaning);
-      utterance.lang = "fa-IR";
-      utterance.rate = 0.85;
-      utterance.onerror = () => {
-        const audio = new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&q=" + encodeURIComponent(meaning));
-        audioRef.current = audio;
-        audio.onended = () => { audioRef.current = null; };
-        audio.onerror = () => { audioRef.current = null; setMessage("پخش آزمایشی فارسی ناموفق بود."); };
-        audio.play().catch(() => { audioRef.current = null; setMessage("مرورگر اجازهٔ پخش صدای آزمایشی را نداد."); });
-      };
-      window.speechSynthesis.speak(utterance);
-      setMessage("درخواست تلفظ معنی فارسی ارسال شد.");
-    } else {
-      setMessage("مرورگر از قابلیت گفتار پشتیبانی نمی‌کند.");
-    }
-  };
 
   const speakCurrent = useCallback((at: number) => {
     const list = wordsRef.current;
@@ -154,42 +105,18 @@ export default function ListeningPractice() {
         speakNextWord();
         return;
       }
-      timerRef.current = setTimeout(async () => {
+      timerRef.current = setTimeout(() => {
         if (!playingRef.current) return;
-
-        // Wait briefly for browser voices: on some phones getVoices() is initially empty.
-        let voices = window.speechSynthesis.getVoices();
-        if (!voices.length) {
-          await new Promise<void>((resolve) => {
-            let finished = false;
-            const finish = () => {
-              if (finished) return;
-              finished = true;
-              window.speechSynthesis.removeEventListener("voiceschanged", finish);
-              resolve();
-            };
-            window.speechSynthesis.addEventListener("voiceschanged", finish);
-            setTimeout(finish, 1200);
-          });
-          voices = window.speechSynthesis.getVoices();
-        }
-        if (!playingRef.current) return;
-        const persianVoice = voices.find((voice) => /^fa([_-]|$)/i.test(voice.lang));
-
-        if (persianVoice) {
-          const persian = new SpeechSynthesisUtterance(meaning);
-          persian.voice = persianVoice;
-          persian.lang = persianVoice.lang || "fa-IR";
-          persian.rate = rateRef.current;
-          persian.onend = speakNextWord;
-          persian.onerror = () => {
-            if (!playingRef.current) return;
-            playPersianAudioFallback(meaning, speakNextWord);
-          };
-          window.speechSynthesis.speak(persian);
-        } else {
-          playPersianAudioFallback(meaning, speakNextWord);
-        }
+        const persian = new SpeechSynthesisUtterance(meaning);
+        persian.lang = "fa-IR";
+        persian.rate = rateRef.current;
+        persian.onend = speakNextWord;
+        persian.onerror = () => {
+          if (!playingRef.current) return;
+          setMessage("صدای فارسی برای این معنی در دستگاه پیدا نشد؛ پخش واژه‌های بعدی ادامه دارد.");
+          speakNextWord();
+        };
+        window.speechSynthesis.speak(persian);
       }, gapRef.current * 1000);
     };
     english.onerror = () => {
@@ -243,7 +170,6 @@ export default function ListeningPractice() {
     const bounded = Math.max(0, Math.min(selectedWords.length - 1, next));
     const wasPlaying = playingRef.current;
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; audioRef.current = null; }
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = null;
     playingRef.current = wasPlaying;
@@ -256,7 +182,6 @@ export default function ListeningPractice() {
     playingRef.current = false;
     if (timerRef.current) clearTimeout(timerRef.current);
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; audioRef.current = null; }
   }, []);
 
   const current = selectedWords[index];
@@ -289,7 +214,6 @@ export default function ListeningPractice() {
         <div className="listening-word-card">
           <div className="listening-count">{selectedWords.length ? `واژهٔ ${index + 1} از ${selectedWords.length}` : "مجموعه خالی است"}</div>
           <div className="listening-word" dir="ltr">{current?.word || "LEXORA"}</div>\n          {current?.meaning?.trim() && <div className="listening-meaning" dir="auto">{current.meaning}</div>}
-          {current?.meaning?.trim() && <button type="button" className="btn" onClick={testPersianMeaning} style={{ marginTop: "12px" }}><Volume2 size={16}/> تلفظ معنی فارسی</button>}
           <div className="listening-subtitle">{playing ? "در حال پخش؛ با دقت گوش کن…" : "برای شروع، دکمهٔ پخش را بزن."}</div>
           <div className="listening-progress"><span style={{ width: `${progress}%` }}/></div>
         </div>
