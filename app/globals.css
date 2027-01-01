@@ -278,3 +278,29 @@ body{
  .hero-main{background-position:58% center}
  .daily-panel{background-position:center}
 }
+
+
+/* LEXORA sequential listening practice */
+.listening-shell{max-width:900px}
+.listening-shell .brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:inherit}
+.listening-panel{max-width:760px;margin:30px auto;padding:clamp(22px,5vw,42px);border:1px solid var(--border);border-radius:24px}
+.listening-panel h1{margin:12px 0 6px;color:#f0f9ff;font-size:clamp(25px,4vw,34px)}
+.listening-intro{color:var(--muted);font-size:12px;line-height:2;margin:0 0 26px}
+.listening-field{display:grid;gap:8px;margin-bottom:22px}
+.listening-field label,.listening-setting label{color:#dcecf5;font-size:12px;font-weight:600}
+.listening-field small{color:var(--muted);font-size:10px}
+.listening-word-card{padding:28px 18px 22px;text-align:center;border:1px solid rgba(180,222,244,.2);border-radius:18px;background:linear-gradient(145deg,rgba(13,37,54,.66),rgba(5,17,29,.72))}
+.listening-count{color:#a9c8da;font-size:11px}
+.listening-word{margin:17px 0;color:#f4fbff;font:700 clamp(30px,7vw,48px) "DM Sans","Vazirmatn",sans-serif}
+.listening-subtitle{color:#9db8c8;font-size:11px}
+.listening-progress{height:4px;margin:22px auto 0;max-width:460px;overflow:hidden;border-radius:8px;background:rgba(210,236,248,.13)}
+.listening-progress span{display:block;height:100%;border-radius:8px;background:#9be2ff;transition:width .2s ease}
+.listening-controls{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;margin:18px 0 28px}
+.listening-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.listening-setting{padding:15px;border:1px solid var(--border);border-radius:14px;background:rgba(5,17,28,.35)}
+.listening-setting label{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.listening-setting label span{display:flex;align-items:center;gap:7px}
+.listening-setting strong{color:#dff4ff;font:600 12px "DM Sans",sans-serif;white-space:nowrap}
+.listening-setting input{width:100%;margin:17px 0 8px;accent-color:#9be2ff}
+.range-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:9px}
+@media(max-width:640px){.listening-panel{margin:12px auto;padding:19px}.listening-settings{grid-template-columns:1fr}.listening-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.listening-controls .btn{justify-content:center}}
